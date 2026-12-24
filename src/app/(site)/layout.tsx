@@ -1,3 +1,4 @@
+import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { Logo } from "@/components/brand";
 
@@ -9,7 +10,14 @@ const NAV = [
 ];
 
 // The public website: Home, About, Tournaments, Open Play, registration, and staff sign-in.
-export default function SiteLayout({ children }: LayoutProps<"/">) {
+// The year for the copyright line, cached (a prerendered page may not read the clock directly).
+async function year() {
+  "use cache";
+  cacheLife("days");
+  return new Date().getFullYear();
+}
+
+export default async function SiteLayout({ children }: LayoutProps<"/">) {
   return (
     <>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:text-asa-navy">
@@ -35,12 +43,21 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
       </header>
       <div id="main" className="flex flex-1 flex-col">{children}</div>
       <footer className="bg-asa-navy text-white/75">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 text-sm">
-          <p>Arimao Sports Academy. Legends start here.</p>
-          <nav aria-label="Footer" className="flex flex-wrap gap-x-4 gap-y-1">
-            {NAV.map((n) => <Link key={n.href} href={n.href} className="hover:text-white">{n.label}</Link>)}
-            <Link href="/privacy" className="hover:text-white">Privacy</Link>
-          </nav>
+        <div className="mx-auto max-w-6xl px-4 py-10 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-6">
+            <Link href="/" className="flex items-center gap-3 rounded text-white focus-visible:outline-2 focus-visible:outline-asa-yellow">
+              <Logo height={32} />
+              <span className="leading-tight">
+                <span className="block text-base font-extrabold [font-stretch:85%]">Arimao Sports Academy</span>
+                <span className="block text-white/70">Legends start here.</span>
+              </span>
+            </Link>
+            <nav aria-label="Footer" className="flex flex-wrap gap-x-5 gap-y-1">
+              {NAV.map((n) => <Link key={n.href} href={n.href} className="hover:text-white">{n.label}</Link>)}
+              <Link href="/privacy" className="hover:text-white">Privacy</Link>
+            </nav>
+          </div>
+          <p className="mt-8 border-t border-white/15 pt-6 text-white/60">© {await year()} Arimao Sports Academy. All rights reserved.</p>
         </div>
       </footer>
     </>
