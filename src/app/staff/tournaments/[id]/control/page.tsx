@@ -110,7 +110,7 @@ async function Control({ params }: { params: PageProps<"/staff/tournaments/[id]/
           <h2 className="mb-3 text-xl font-bold">{title} ({xs.length})</h2>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {xs.map(({ m, v }) => (
-              <div key={m.id}>
+              <div key={m.id} data-match={m.id}>
                 <p className="mb-1 text-xs text-muted-foreground">{v.category.name}{m.umpire_id ? `, umpire ${who.get(m.umpire_id) ?? "assigned"}` : ""}</p>
                 <MatchLine m={m} labels={view.labels} lastRound={v.lastRound} />
                 <MatchTools m={m} umpires={umpires} />

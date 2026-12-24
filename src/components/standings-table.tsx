@@ -1,7 +1,9 @@
 import type { Standing } from "@/lib/view";
 
 /** A group or round-robin table. Ranked by wins, then head to head, game difference, point difference. */
-export function StandingsTable({ title, rows, advance }: { title: string; rows: Standing[]; advance?: number }) {
+/** advance: shade the top places; through: once the knockout exists, shade exactly who is in it (ties settled by lot). */
+export function StandingsTable({ title, rows, advance, through }: { title: string; rows: Standing[]; advance?: number; through?: Set<string> }) {
+  const goes = (r: Standing) => (through ? through.has(r.entry_id) : !!advance && r.rank <= advance);
   return (
     <div className="overflow-x-auto rounded-md border bg-card">
       <table className="w-full text-sm">
@@ -19,7 +21,7 @@ export function StandingsTable({ title, rows, advance }: { title: string; rows: 
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.entry_id} className={`border-b last:border-0 ${advance && r.rank <= advance ? "bg-asa-green/10" : ""}`}>
+            <tr key={r.entry_id} className={`border-b last:border-0 ${goes(r) ? "bg-asa-green/10" : ""}`}>
               <td className="px-3 py-2 tabular-nums">{r.rank}</td>
               <td className="px-3 py-2 font-medium">{r.label}</td>
               <td className="px-2 py-2 text-right tabular-nums">{r.played}</td>
@@ -31,7 +33,7 @@ export function StandingsTable({ title, rows, advance }: { title: string; rows: 
           ))}
         </tbody>
       </table>
-      {advance ? <p className="px-3 pb-2 text-xs text-muted-foreground">Shaded: going through to the knockout.</p> : null}
+      {advance || through ? <p className="px-3 pb-2 text-xs text-muted-foreground">{through ? "Shaded: in the knockout." : "Shaded: going through to the knockout."}</p> : null}
     </div>
   );
 }

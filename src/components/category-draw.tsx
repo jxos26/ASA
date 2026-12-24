@@ -9,6 +9,8 @@ const PLACE = ["", "Champion", "Runner-up", "Third place"];
 export function CategoryDraw({ v, labels }: { v: CategoryView; labels: Record<string, string> }) {
   const groupMatches = v.matches.filter((m) => m.kind === "group");
   const extra = v.matches.filter((m) => m.kind === "extra");
+  const ko = v.matches.filter((m) => m.kind === "knockout");
+  const through = ko.length ? new Set(ko.flatMap((m) => [m.entry1_id, m.entry2_id]).filter((x): x is string => !!x)) : undefined;
   if (!v.matches.length) return <p className="text-muted-foreground">The draw is published here once registration closes.</p>;
   return (
     <div className="space-y-6">
@@ -26,7 +28,7 @@ export function CategoryDraw({ v, labels }: { v: CategoryView; labels: Record<st
         <div className="grid gap-4 md:grid-cols-2">
           {v.tables.map((t) => (
             <StandingsTable key={t.group ?? 0} title={t.group ? `Group ${t.group}` : "Table"} rows={t.rows}
-              advance={v.category.format === "groups_knockout" ? v.category.advance : undefined} />
+              advance={v.category.format === "groups_knockout" ? v.category.advance : undefined} through={through} />
           ))}
         </div>
       )}

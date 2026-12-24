@@ -85,7 +85,7 @@ async function CategoryAdmin({ params }: { params: PageProps<"/staff/tournaments
               </thead>
               <tbody>
                 {entries.map((e) => (
-                  <tr key={e.id} className="border-b align-top last:border-0">
+                  <tr key={e.id} data-entry={e.id} className="border-b align-top last:border-0">
                     <td className="p-3 font-medium">{e.label}{e.players[0]?.email && <span className="block text-xs font-normal text-muted-foreground">{e.players[0].email} {e.players[0].phone}</span>}</td>
                     <td className="p-3">{e.players.map((p) => (
                       <span key={p.id} className="mb-1 block">{p.full_name}<span className="text-muted-foreground">{p.birth_date ? `, born ${p.birth_date}` : ""}{p.gender ? `, ${p.gender}` : ""}</span><IdCheck p={p} /></span>
