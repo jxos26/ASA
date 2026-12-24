@@ -1,7 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Suspense } from "react";
-import { CourtLines, Shuttle } from "@/components/brand";
+import { Suspense, type CSSProperties } from "react";
+import { CourtFloor, Shuttle } from "@/components/brand";
+import { Scenes } from "@/components/scenes";
 import { TournamentCard } from "@/components/tournament-card";
 import { GALLERY } from "@/content/gallery";
 import { publicTournaments } from "@/lib/public";
@@ -18,24 +19,32 @@ export default function Home() {
   return (
     <>
       <section className="relative overflow-hidden bg-asa-navy text-white">
-        <CourtLines />
-        <div className="relative mx-auto grid max-w-6xl items-center gap-8 px-4 py-16 md:grid-cols-[1.2fr_1fr] md:py-24">
+        <CourtFloor />
+        <div className="relative mx-auto grid max-w-6xl items-center gap-6 px-4 pt-14 pb-28 md:grid-cols-[1.3fr_1fr] md:pt-24 md:pb-40">
           <div>
-            <h1 className="text-5xl leading-[0.95] font-extrabold tracking-tight [font-stretch:75%] md:text-7xl">
-              <span className="block">Experience ASA.</span>
-              <span className="block text-asa-yellow">Legends start here.</span>
+            <h1 className="font-extrabold tracking-tight">
+              <span className="block overflow-hidden pb-1 text-xl font-semibold text-white/80 [font-stretch:110%] md:text-2xl">
+                <span className="rise-line block" style={{ "--i": 0 } as CSSProperties}>Experience ASA.</span>
+              </span>
+              {/* "Legends start here." always on exactly two lines, sized to fit the screen */}
+              <span className="mt-2 block text-[clamp(3.4rem,16vw,8rem)] leading-[0.9] [font-stretch:75%]">
+                <span className="block overflow-hidden pb-[0.06em]"><span className="rise-line block whitespace-nowrap" style={{ "--i": 1 } as CSSProperties}>Legends</span></span>
+                <span className="block overflow-hidden pb-[0.06em]"><span className="rise-line block whitespace-nowrap text-asa-yellow" style={{ "--i": 2 } as CSSProperties}>start here.</span></span>
+              </span>
             </h1>
-            <p className="mt-5 max-w-xl text-lg text-white/80">
+            <p className="fade-up mt-6 max-w-xl text-lg text-white/80">
               Arimao Sports Academy is a home for badminton, built by a family and shared with a community. Train with us, play in our tournaments and follow every match live.
             </p>
-            <div className="mt-7 flex flex-wrap items-center gap-4">
+            <div className="fade-up mt-7 flex flex-wrap items-center gap-4">
               <Link href="/tournaments" className="rounded-md bg-asa-yellow px-5 py-3 font-semibold text-asa-navy hover:bg-asa-yellow/90 focus-visible:outline-2 focus-visible:outline-white">See tournaments</Link>
               <Link href="/about" className="font-semibold text-white underline-offset-4 hover:underline">Read our story</Link>
             </div>
           </div>
-          <Shuttle className="mx-auto w-64 md:w-full md:max-w-md" />
+          <Shuttle className="shuttle-in mx-auto w-60 md:w-full md:max-w-md" />
         </div>
       </section>
+
+      <Scenes />
 
       <section className="mx-auto w-full max-w-6xl px-4 py-14" aria-labelledby="next">
         <div className="mb-6 flex flex-wrap items-baseline justify-between gap-3">

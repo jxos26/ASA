@@ -151,3 +151,39 @@
     @apply font-sans;
   }
 }
+
+/* ---------------------------------------------------------------- motion, after the ASA teaser video
+   Plays once on load or on scroll; nothing moves for people who ask their device for reduced motion.
+   Scroll effects use scroll-driven animations; browsers without them simply show the finished state. */
+
+/* the court floor: a court seen in perspective at the foot of the navy heads */
+.court-floor {
+  position: absolute; left: 50%; bottom: -4%; width: min(150%, 1600px); height: auto;
+  transform: translateX(-50%) perspective(620px) rotateX(64deg); transform-origin: 50% 100%;
+  opacity: 0.16; pointer-events: none;
+}
+.court-floor-low { opacity: 0.1; bottom: -34%; }
+.court-floor :is(rect, path), .art [pathLength] { stroke-dasharray: 1; }
+.art .dash { stroke-dasharray: 2 7; opacity: 0.55; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .court-floor rect { animation: asa-draw 1.4s cubic-bezier(.4, 0, .2, 1) both; }
+  .court-floor path { animation: asa-draw 1.8s cubic-bezier(.4, 0, .2, 1) .25s both; }
+  .rise-line { animation: asa-rise .9s cubic-bezier(.16, .84, .24, 1) both; animation-delay: calc(var(--i, 0) * 120ms + 120ms); }
+  .shuttle-in { animation: asa-fly 1.4s cubic-bezier(.16, .84, .24, 1) .3s both, asa-float 6s ease-in-out 1.7s infinite; }
+  .fade-up { animation: asa-fade .8s ease-out .65s both; }
+
+  @supports (animation-timeline: view()) {
+    /* each scene opens with a circular wipe and its drawing draws itself as it scrolls in */
+    .scene { animation: asa-wipe linear both; animation-timeline: view(); animation-range: entry 5% cover 35%; }
+    .scene .art [pathLength] { animation: asa-draw linear both; animation-timeline: view(); animation-range: entry 10% cover 40%; }
+    .scene .art .dash { animation: asa-fade linear both; animation-timeline: view(); animation-range: entry 25% cover 45%; }
+  }
+}
+
+@keyframes asa-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes asa-rise { from { transform: translateY(108%); } }
+@keyframes asa-fly { from { transform: translate(-75vw, 22vh) rotate(-70deg) scale(.5); opacity: 0; } 55% { opacity: 1; } }
+@keyframes asa-float { 50% { transform: translateY(-14px) rotate(3deg); } }
+@keyframes asa-fade { from { opacity: 0; transform: translateY(12px); } }
+@keyframes asa-wipe { from { clip-path: circle(0% at 0% 100%); } to { clip-path: circle(150% at 0% 100%); } }

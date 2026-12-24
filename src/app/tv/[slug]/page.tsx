@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { Logo } from "@/components/brand";
 import { LiveRefresh } from "@/components/live-refresh";
 import { roundName, when } from "@/lib/format";
 import { publicTournament } from "@/lib/public";
@@ -49,7 +49,7 @@ async function Board({ params }: { params: PageProps<"/tv/[slug]">["params"] }) 
     <main className="min-h-dvh bg-asa-navy p-6 text-white">
       <LiveRefresh categoryIds={categories.map((v) => v.category.id)} every={15} />
       <header className="mb-6 flex items-center gap-4">
-        <Image src="/brand/asa-mark.png" alt="" width={56} height={56} priority />
+        <Logo height={48} priority />
         <h1 className="text-4xl font-extrabold [font-stretch:80%]">{t.name}</h1>
       </header>
       <div className="grid gap-6 xl:grid-cols-[2fr_1fr_1fr]">

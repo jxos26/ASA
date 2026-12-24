@@ -1,5 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
+import { Logo } from "@/components/brand";
 
 const NAV = [
   { href: "/", label: "Home" },
@@ -18,11 +18,8 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
       <header className="bg-asa-navy text-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3">
           <Link href="/" className="flex items-center gap-3 rounded focus-visible:outline-2 focus-visible:outline-asa-yellow">
-            <Image src="/brand/asa-mark.png" alt="" width={40} height={40} className="size-10" priority />
-            <span className="leading-tight">
-              <span className="block text-lg font-extrabold tracking-tight [font-stretch:85%]">Arimao Sports Academy</span>
-              <span className="block text-xs text-white/70">Badminton</span>
-            </span>
+            <Logo height={34} priority />
+            <span className="text-lg leading-tight font-extrabold tracking-tight [font-stretch:85%]">Arimao Sports Academy</span>
           </Link>
           <nav aria-label="Main" className="-mx-2 flex flex-wrap items-center text-sm font-medium">
             {NAV.map((n) => (
