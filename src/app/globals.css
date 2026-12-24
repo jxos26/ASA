@@ -153,8 +153,7 @@
 }
 
 /* ---------------------------------------------------------------- motion, after the ASA teaser video
-   Plays once on load or on scroll; nothing moves for people who ask their device for reduced motion.
-   Scroll effects use scroll-driven animations; browsers without them simply show the finished state. */
+   Plays once, on load or when a section comes into view; nothing moves for people who ask their device for reduced motion. */
 
 /* the court floor: a court seen in perspective at the foot of the navy heads */
 .court-floor {
@@ -173,12 +172,14 @@
   .shuttle-in { animation: asa-fly 1.4s cubic-bezier(.16, .84, .24, 1) .3s both, asa-float 6s ease-in-out 1.7s infinite; }
   .fade-up { animation: asa-fade .8s ease-out .65s both; }
 
-  @supports (animation-timeline: view()) {
-    /* each scene opens with a circular wipe and its drawing draws itself as it scrolls in */
-    .scene { animation: asa-wipe linear both; animation-timeline: view(); animation-range: entry 5% cover 35%; }
-    .scene .art [pathLength] { animation: asa-draw linear both; animation-timeline: view(); animation-range: entry 10% cover 40%; }
-    .scene .art .dash { animation: asa-fade linear both; animation-timeline: view(); animation-range: entry 25% cover 45%; }
-  }
+  /* each scene opens with a circular wipe and its drawing draws itself, once, as it comes into view.
+     Timed (not tied to scrolling) so a drawing is never left half-finished. reveal.tsx adds .reveal and data-in. */
+  .reveal [data-reveal]:not([data-in]) .scene { clip-path: circle(0% at 0% 100%); }
+  .reveal [data-reveal]:not([data-in]) .art [pathLength] { stroke-dashoffset: 1; }
+  .reveal [data-reveal]:not([data-in]) .art .dash { opacity: 0; }
+  .reveal [data-in] .scene { animation: asa-wipe .9s cubic-bezier(.65, 0, .35, 1) both; }
+  .reveal [data-in] .art [pathLength] { animation: asa-draw 1.3s cubic-bezier(.4, 0, .2, 1) .45s both; }
+  .reveal [data-in] .art .dash { animation: asa-fade .6s ease-out 1.2s both; }
 }
 
 @keyframes asa-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }

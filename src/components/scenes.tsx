@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { Reveal } from "@/components/reveal";
 
 // The three scenes of the ASA teaser (train, play, follow): colour panels whose line drawings draw themselves
-// and which open with a circular wipe as they scroll into view (globals.css .scene / .art).
+// and which open with a circular wipe once they come into view (reveal.tsx, globals.css .reveal).
 // Every line has pathLength 1, so one dash covers it and stroke-dashoffset can draw it.
 
 function Racket() {
@@ -50,16 +51,18 @@ const SCENES = [
 
 export function Scenes() {
   return (
-    <section aria-label="What you can do at ASA" className="grid md:grid-cols-3">
+    <section aria-label="What you can do at ASA">
+      <Reveal className="grid md:grid-cols-3">
       {SCENES.map((s) => (
-        <Link key={s.title} href={s.href} className={`scene group relative flex min-h-80 flex-col justify-between gap-6 overflow-hidden p-7 outline-none focus-visible:ring-4 focus-visible:ring-asa-yellow focus-visible:ring-inset md:min-h-[26rem] ${s.tone}`}>
+        <div key={s.title} data-reveal className="flex"><Link href={s.href} className={`scene group relative flex min-h-80 w-full flex-col justify-between gap-6 overflow-hidden p-7 outline-none focus-visible:ring-4 focus-visible:ring-asa-yellow focus-visible:ring-inset md:min-h-[26rem] ${s.tone}`}>
           <div>
             <h2 className="text-4xl leading-[0.95] font-extrabold tracking-tight [font-stretch:78%] lg:text-5xl">{s.title}</h2>
             <p className="mt-3 max-w-xs text-base opacity-85">{s.text}</p>
           </div>
           <div className="w-40 self-end transition-transform duration-300 group-hover:-translate-y-1 md:w-48">{s.art}</div>
-        </Link>
+        </Link></div>
       ))}
+      </Reveal>
     </section>
   );
 }
