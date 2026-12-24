@@ -26,9 +26,10 @@ export function Shuttle({ className = "" }: { className?: string }) {
 /** The navy head of a page: a title and a line, over the court floor. */
 export function PageHead({ title, lede, children }: { title: string; lede?: string; children?: React.ReactNode }) {
   return (
-    <section className="relative overflow-hidden bg-asa-navy text-white">
+    // three quarters of the home banner's height (about 748px on phones, 730px wider)
+    <section className="relative flex min-h-[561px] items-center overflow-hidden bg-asa-navy text-white md:min-h-[548px]">
       <CourtFloor className="court-floor-low" />
-      <div className="relative mx-auto max-w-6xl px-4 pt-12 pb-16 md:pt-16 md:pb-20">
+      <div className="relative mx-auto w-full max-w-6xl px-4 pt-12 pb-24 md:pt-16 md:pb-28">
         <h1 className="text-4xl font-extrabold tracking-tight [font-stretch:80%] md:text-6xl">{title}</h1>
         {lede && <p className="mt-3 max-w-2xl text-lg text-white/80">{lede}</p>}
         {children}

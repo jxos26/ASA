@@ -162,7 +162,7 @@
   transform: translateX(-50%) perspective(620px) rotateX(64deg); transform-origin: 50% 100%;
   opacity: 0.16; pointer-events: none;
 }
-.court-floor-low { opacity: 0.1; bottom: -34%; }
+.court-floor-low { opacity: 0.12; }
 .court-floor :is(rect, path), .art [pathLength] { stroke-dasharray: 1; }
 .art .dash { stroke-dasharray: 2 7; opacity: 0.55; }
 
