@@ -1,0 +1,42 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { PageHead } from "@/components/brand";
+import { asa } from "@/lib/asa";
+import { categoryFacts, dateRange } from "@/lib/format";
+import { publicTournament } from "@/lib/public";
+import type { Category } from "@/lib/types";
+import { RegisterForm } from "./form";
+
+export const metadata: Metadata = { title: "Register" };
+
+async function Registration({ params }: { params: PageProps<"/tournaments/[slug]/register">["params"] }) {
+  const { slug } = await params;
+  const t = await publicTournament(slug);
+  if (!t) notFound();
+  const db = await asa();
+  const { data } = await db.from("categories").select("*").eq("tournament_id", t.id).eq("draw_status", "none").order("sort").order("name");
+  const cats = (data ?? []) as Category[];
+  const { data: held } = await db.from("entries").select("category_id").in("category_id", cats.map((c) => c.id).concat("00000000-0000-0000-0000-000000000000")).eq("status", "approved");
+  const taken = (id: string) => (held ?? []).filter((e) => e.category_id === id).length;
+  const open = t.status === "registration_open" && (!t.reg_closes_at || new Date(t.reg_closes_at) > new Date());
+
+  return (
+    <>
+      <PageHead title={`Register: ${t.name}`} lede={`${dateRange(t.starts_on, t.ends_on)}${t.venue ? `, ${t.venue}` : ""}. Players do not need an account.`} />
+      <div className="mx-auto w-full max-w-2xl px-4 py-10">
+        {!open || !cats.length ? (
+          <p className="text-lg">Registration for this tournament is not open. <Link href={`/tournaments/${t.slug}`} className="text-asa-link underline">Back to the tournament</Link></p>
+        ) : (
+          <RegisterForm photo={t.require_id_photo} siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || undefined}
+            categories={cats.map((c) => ({ id: c.id, name: c.name, discipline: c.discipline, facts: categoryFacts(c), full: taken(c.id) >= c.capacity }))} />
+        )}
+      </div>
+    </>
+  );
+}
+
+export default function RegisterPage({ params }: PageProps<"/tournaments/[slug]/register">) {
+  return <Suspense fallback={<div className="mx-auto w-full max-w-2xl px-4 py-16 text-muted-foreground">Loading…</div>}><Registration params={params} /></Suspense>;
+}

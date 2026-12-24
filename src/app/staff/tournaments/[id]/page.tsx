@@ -1,0 +1,121 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { ActionForm } from "@/components/action-form";
+import { Choice, Field } from "@/components/field";
+import { CategoryForm } from "@/components/staff/category-form";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { asa } from "@/lib/asa";
+import { categoryFacts, FORMAT_LABEL, localInput, STATUS_LABEL } from "@/lib/format";
+import { TOURNAMENT_COLUMNS } from "@/lib/public";
+import { requireStaff } from "@/lib/staff";
+import type { Category, Tournament, TournamentStatus } from "@/lib/types";
+import { setStatus, updateTournament } from "../../actions";
+
+export const metadata: Metadata = { title: "Tournament" };
+
+// the same steps the database allows (asa.set_tournament_status); the database has the final say
+const NEXT: Record<TournamentStatus, TournamentStatus[]> = {
+  draft: ["upcoming", "registration_open", "cancelled"], upcoming: ["draft", "registration_open", "ongoing", "cancelled"],
+  registration_open: ["registration_closed", "cancelled"], registration_closed: ["registration_open", "ongoing", "cancelled"],
+  ongoing: ["completed", "cancelled"], completed: ["ongoing"], cancelled: ["draft"],
+};
+
+async function Manage({ params }: { params: PageProps<"/staff/tournaments/[id]">["params"] }) {
+  const { id } = await params;
+  await requireStaff(`/staff/tournaments/${id}`);
+  const db = await asa();
+  const { data } = await db.from("tournaments").select(TOURNAMENT_COLUMNS).eq("id", id).maybeSingle();
+  if (!data) notFound();
+  const t = data as Tournament;
+  const [{ data: manage }, { data: cats }] = await Promise.all([
+    db.rpc("can_manage", { t: id }),
+    db.from("categories").select("*").eq("tournament_id", id).order("sort").order("name"),
+  ]);
+  const categories = (cats ?? []) as Category[];
+  const { data: ents } = await db.from("entries").select("category_id, status").in("category_id", categories.map((c) => c.id).concat("00000000-0000-0000-0000-000000000000"));
+  const count = (c: string, s: string) => (ents ?? []).filter((e) => e.category_id === c && e.status === s).length;
+  const shown = t.is_public && t.status !== "draft";
+
+  return (
+    <div className="space-y-10">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm text-muted-foreground"><Link href="/staff" className="underline">Tournaments</Link></p>
+          <h1 className="text-3xl font-extrabold [font-stretch:85%]">{t.name}</h1>
+          <p className="text-muted-foreground">{STATUS_LABEL[t.status]}{shown ? "" : ". Not shown to the public"}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/staff/tournaments/${id}/control`} className={buttonVariants()}>Match Control</Link>
+          {shown && <Link href={`/tournaments/${t.slug}`} className={buttonVariants({ variant: "outline" })}>Public page</Link>}
+          {shown && <Link href={`/tv/${t.slug}`} className={buttonVariants({ variant: "outline" })}>TV board</Link>}
+        </div>
+      </div>
+
+      {manage && (
+        <section className="rounded-lg border bg-card p-5">
+          <h2 className="mb-3 text-xl font-bold">Status</h2>
+          <ActionForm action={setStatus} className="flex flex-wrap items-end gap-3">
+            <input type="hidden" name="id" value={t.id} /><input type="hidden" name="version" value={t.version} />
+            <Choice label="Change to" name="status" options={NEXT[t.status].map((s) => [s, STATUS_LABEL[s]])} />
+            <Field label="Reason (needed for cancelling)" name="reason" className="min-w-64 flex-1" />
+            <Button type="submit">Change status</Button>
+          </ActionForm>
+        </section>
+      )}
+
+      <section>
+        <h2 className="mb-3 text-xl font-bold">Categories</h2>
+        {categories.length ? (
+          <ul className="divide-y rounded-lg border bg-card">
+            {categories.map((c) => (
+              <li key={c.id}>
+                <Link href={`/staff/tournaments/${id}/categories/${c.id}`} className="flex flex-wrap items-baseline justify-between gap-2 p-4 hover:bg-accent">
+                  <span><span className="font-semibold">{c.name}</span> <span className="text-sm text-muted-foreground">{categoryFacts(c)}, {FORMAT_LABEL[c.format]}</span></span>
+                  <span className="text-sm text-muted-foreground">
+                    {count(c.id, "approved")} approved, {count(c.id, "pending")} to decide{count(c.id, "waitlisted") ? `, ${count(c.id, "waitlisted")} waiting` : ""}. Draw: {c.draw_status === "none" ? "not made" : c.draw_status}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-muted-foreground">No categories yet.</p>}
+        {manage && (
+          <details className="mt-4 rounded-lg border bg-card p-5">
+            <summary className="cursor-pointer font-semibold">Add a category</summary>
+            <div className="mt-4"><CategoryForm tournament={id} /></div>
+          </details>
+        )}
+      </section>
+
+      {manage && (
+        <section className="rounded-lg border bg-card p-5">
+          <h2 className="mb-3 text-xl font-bold">Details and registration</h2>
+          <ActionForm action={updateTournament} className="grid gap-3 sm:grid-cols-2">
+            <input type="hidden" name="id" value={t.id} /><input type="hidden" name="version" value={t.version} />
+            <Field label="Name" name="name" required defaultValue={t.name} className="sm:col-span-2" />
+            <div className="grid gap-1.5 sm:col-span-2"><label htmlFor="desc" className="text-sm font-medium">Description for players</label>
+              <Textarea id="desc" name="description" defaultValue={t.description} rows={4} /></div>
+            <Field label="Venue" name="venue" defaultValue={t.venue} className="sm:col-span-2" />
+            <Field label="First day" name="starts_on" type="date" defaultValue={t.starts_on ?? ""} />
+            <Field label="Last day" name="ends_on" type="date" defaultValue={t.ends_on ?? ""} />
+            <Field label="Registration opens (Manila time)" name="reg_opens_at" type="datetime-local" defaultValue={localInput(t.reg_opens_at)} />
+            <Field label="Registration closes (Manila time)" name="reg_closes_at" type="datetime-local" defaultValue={localInput(t.reg_closes_at)} />
+            <Field label="Minutes per match (for scheduling)" name="match_minutes" type="number" min={10} max={180} defaultValue={t.match_minutes} />
+            <Field label="Keep ID photos for (days after the event)" name="photo_keep_days" type="number" min={1} max={30} defaultValue={t.photo_keep_days} />
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="is_public" defaultChecked={t.is_public} className="size-4" /> Show on the public website</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="require_id_photo" defaultChecked={t.require_id_photo} className="size-4" /> Ask each player for an ID photo</label>
+            <p className="text-sm text-muted-foreground sm:col-span-2">Scoring: best of {t.rules.bestOf}, games to {t.rules.points}{t.rules.cap > t.rules.points ? `, win by 2, ${t.rules.cap} caps` : ""}. Only the administrator can change it.</p>
+            <div className="sm:col-span-2"><Button type="submit">Save details</Button></div>
+          </ActionForm>
+        </section>
+      )}
+    </div>
+  );
+}
+
+export default function TournamentAdmin({ params }: PageProps<"/staff/tournaments/[id]">) {
+  return <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}><Manage params={params} /></Suspense>;
+}

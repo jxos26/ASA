@@ -1,0 +1,164 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+import { call, int, text, type ActionState } from "@/lib/asa";
+import { sendEmail } from "@/lib/email";
+import { fromLocalInput } from "@/lib/format";
+import { createClient } from "@/lib/supabase/server";
+
+// Every staff change. Each one calls a database function in supabase/migrations, which checks who is asking,
+// the rules, and the version (so two people cannot overwrite each other). These actions only pass the form along.
+
+const done = (r: { error?: string }, ok: string): ActionState => {
+  if (r.error) return { error: r.error };
+  refresh();
+  return { ok };
+};
+const opt = (v: string) => (v === "" ? null : v);
+
+/** "21-15, 18-21, 21-19" -> [[21,15],[18,21],[21,19]] */
+function games(v: string): number[][] | null {
+  if (!v.trim()) return [];
+  const out = v.split(/[,;]/).map((g) => g.trim().split(/\s*[-:]\s*/).map(Number));
+  return out.every((g) => g.length === 2 && g.every(Number.isInteger)) ? out : null;
+}
+
+// ---------------------------------------------------------------- tournaments
+export async function createTournament(_p: ActionState, f: FormData): Promise<ActionState> {
+  const r = await call<string>("create_tournament", { p: { name: text(f, "name"), venue: text(f, "venue"), starts_on: opt(text(f, "starts_on")), ends_on: opt(text(f, "ends_on")) } });
+  if (r.error) return { error: r.error };
+  redirect(`/staff/tournaments/${r.data}`);
+}
+
+export async function updateTournament(_p: ActionState, f: FormData): Promise<ActionState> {
+  return done(await call("update_tournament", {
+    p_id: text(f, "id"), p_version: int(f, "version"),
+    p: {
+      name: text(f, "name"), description: text(f, "description"), venue: text(f, "venue"),
+      starts_on: opt(text(f, "starts_on")), ends_on: opt(text(f, "ends_on")),
+      reg_opens_at: fromLocalInput(text(f, "reg_opens_at")), reg_closes_at: fromLocalInput(text(f, "reg_closes_at")),
+      match_minutes: int(f, "match_minutes") ?? 30, is_public: f.get("is_public") === "on",
+      require_id_photo: f.get("require_id_photo") === "on", photo_keep_days: int(f, "photo_keep_days") ?? 30,
+    },
+  }), "Saved.");
+}
+
+export async function setStatus(_p: ActionState, f: FormData): Promise<ActionState> {
+  return done(await call("set_tournament_status", { p_id: text(f, "id"), p_status: text(f, "status"), p_version: int(f, "version"), p_reason: text(f, "reason") }), "Status changed.");
+}
+
+// ---------------------------------------------------------------- categories
+export async function saveCategory(_p: ActionState, f: FormData): Promise<ActionState> {
+  const id = opt(text(f, "id"));
+  const p: Record<string, unknown> = { name: text(f, "name"), requirements: text(f, "requirements") };
+  if (f.get("locked") !== "1") Object.assign(p, {
+    discipline: text(f, "discipline"), gender: text(f, "gender"), level: text(f, "level"),
+    min_age: int(f, "min_age"), max_age: int(f, "max_age"), capacity: int(f, "capacity") ?? 16,
+    format: text(f, "format"), group_count: int(f, "group_count") ?? 2, advance: int(f, "advance") ?? 2,
+  });
+  return done(await call("save_category", { p_tournament: text(f, "tournament"), p_id: id, p, p_version: id ? int(f, "version") : null }),
+    id ? "Category saved." : "Category added.");
+}
+
+// ---------------------------------------------------------------- registrations
+export async function decide(_p: ActionState, f: FormData): Promise<ActionState> {
+  const status = text(f, "status"), entry = text(f, "entry");
+  const r = await call("decide_entry", { p_entry: entry, p_status: status, p_version: int(f, "version"), p_reason: text(f, "reason") });
+  if (r.error) return { error: r.error };
+  const email = text(f, "email");
+  if (email && (status === "approved" || status === "rejected")) {
+    await sendEmail(email, `${text(f, "tournament")}: registration ${status}`,
+      `Hello,\n\nThe registration of ${text(f, "label")} in ${text(f, "category_name")} was ${status}.${text(f, "reason") ? `\nReason: ${text(f, "reason")}` : ""}\n\nArimao Sports Academy`);
+  }
+  refresh();
+  return { ok: `Registration ${status}.` };
+}
+
+export async function setSeed(_p: ActionState, f: FormData): Promise<ActionState> {
+  return done(await call("set_seed", { p_entry: text(f, "entry"), p_seed: int(f, "seed"), p_version: int(f, "version") }), "Seed saved.");
+}
+
+export async function checkIn(_p: ActionState, f: FormData): Promise<ActionState> {
+  return done(await call("check_in", { p_entry: text(f, "entry"), p_arrived: text(f, "arrived") === "1" }), "Updated.");
+}
+
+export async function addEntry(_p: ActionState, f: FormData): Promise<ActionState> {
+  const player = (n: number) => (text(f, `p${n}_name`) ? { full_name: text(f, `p${n}_name`), birth_date: opt(text(f, `p${n}_birth`)), gender: opt(text(f, `p${n}_gender`)) } : null);
+  return done(await call("add_entry", { p_category: text(f, "category"), p_player1: player(1), p_player2: player(2) }), "Registration added.");
+}
+
+// ---------------------------------------------------------------- draws
+export async function drawStep(_p: ActionState, f: FormData): Promise<ActionState> {
+  const fn = { generate: "generate_draw", clear: "clear_draft_draw", publish: "publish_draw", advance: "advance_to_knockout" }[text(f, "op")];
+  if (!fn) return { error: "Unknown step." };
+  return done(await call(fn, { p_category: text(f, "category") }), { generate: "Draft draw made. Check it, then publish.", clear: "Draft cleared.", publish: "Draw published.", advance: "Knockout made." }[text(f, "op")]!);
+}
+
+export async function swap(_p: ActionState, f: FormData): Promise<ActionState> {
+  return done(await call("swap_entries", { p_category: text(f, "category"), p_a: text(f, "a"), p_b: text(f, "b") }), "Swapped.");
+}
+
+// ---------------------------------------------------------------- match day
+export async function schedule(_p: ActionState, f: FormData): Promise<ActionState> {
+  return done(await call("schedule_match", { p_match: text(f, "match"), p_court: opt(text(f, "court")), p_at: fromLocalInput(text(f, "at")), p_version: int(f, "version") }), "Scheduled.");
+}
+
+export async function assignUmpire(_p: ActionState, f: FormData): Promise<ActionState> {
+  return done(await call("assign_umpire", { p_match: text(f, "match"), p_user: opt(text(f, "umpire")), p_version: int(f, "version") }), "Umpire saved.");
+}
+
+export async function enterResult(_p: ActionState, f: FormData): Promise<ActionState> {
+  const g = games(text(f, "games"));
+  if (!g) return { error: "Write the games like 21-15, 18-21, 21-19." };
+  return done(await call("save_score", { p_match: text(f, "match"), p_games: g, p_version: int(f, "version"), p_finish: true }), "Result saved.");
+}
+
+export async function correct(_p: ActionState, f: FormData): Promise<ActionState> {
+  const g = games(text(f, "games"));
+  if (!g) return { error: "Write the games like 21-15, 18-21, 21-19." };
+  return done(await call("correct_result", { p_match: text(f, "match"), p_games: g, p_reason: text(f, "reason"), p_version: int(f, "version"), p_cascade: f.get("cascade") === "on" }), "Corrected.");
+}
+
+export async function outcome(_p: ActionState, f: FormData): Promise<ActionState> {
+  return done(await call("record_outcome", {
+    p_match: text(f, "match"), p_outcome: text(f, "outcome"), p_winner: int(f, "winner"), p_reason: text(f, "reason"),
+    p_version: int(f, "version"), p_cascade: f.get("cascade") === "on",
+  }), "Result recorded.");
+}
+
+export async function extraMatch(_p: ActionState, f: FormData): Promise<ActionState> {
+  return done(await call("create_extra_match", { p_category: text(f, "category"), p_entry1: text(f, "a"), p_entry2: text(f, "b") }), "Extra match added.");
+}
+
+export async function archiveExtra(_p: ActionState, f: FormData): Promise<ActionState> {
+  return done(await call("archive_extra_match", { p_match: text(f, "match"), p_reason: text(f, "reason"), p_version: int(f, "version") }), "Removed.");
+}
+
+// ---------------------------------------------------------------- staff accounts (schema public, from the staff step)
+export async function decideStaff(_p: ActionState, f: FormData): Promise<ActionState> {
+  const { error } = await (await createClient()).rpc("decide_staff", { p_user: text(f, "user"), p_status: text(f, "status"), p_role: text(f, "role") });
+  return done({ error: error?.message }, "Saved.");
+}
+
+// ---------------------------------------------------------------- Open Play
+export async function opCreate(_p: ActionState, f: FormData): Promise<ActionState> {
+  const r = await call<string>("op_create_session", { p_name: text(f, "name"), p_courts: int(f, "courts") ?? 4, p_per_court: int(f, "per_court") ?? 4 });
+  if (r.error) return { error: r.error };
+  redirect(`/staff/open-play/${r.data}`);
+}
+export async function opAdd(_p: ActionState, f: FormData): Promise<ActionState> {
+  return done(await call("op_add_player", { p_session: text(f, "session"), p_name: text(f, "name") }), `${text(f, "name")} joined.`);
+}
+export async function opSet(_p: ActionState, f: FormData): Promise<ActionState> {
+  return done(await call("op_set_player", { p_player: text(f, "player"), p_status: text(f, "status") }), "Updated.");
+}
+export async function opStart(_p: ActionState, f: FormData): Promise<ActionState> {
+  return done(await call("op_start_game", { p_session: text(f, "session"), p_court: int(f, "court") }), "Game started.");
+}
+export async function opFinish(_p: ActionState, f: FormData): Promise<ActionState> {
+  return done(await call("op_finish_game", { p_game: text(f, "game") }), "Game finished.");
+}
+export async function opClose(_p: ActionState, f: FormData): Promise<ActionState> {
+  return done(await call("op_close_session", { p_session: text(f, "session") }), "Session closed.");
+}

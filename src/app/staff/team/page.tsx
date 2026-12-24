@@ -1,0 +1,58 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { decideStaff } from "@/app/staff/actions";
+import { ActionForm } from "@/components/action-form";
+import { Choice } from "@/components/field";
+import { Button } from "@/components/ui/button";
+import { createClient } from "@/lib/supabase/server";
+import { isBoss, requireStaff } from "@/lib/staff";
+
+export const metadata: Metadata = { title: "Team" };
+
+type Person = { user_id: string; email: string; role: string; status: string; asked_role: string; created_at: string };
+const ROLES: [string, string][] = [["umpire", "Umpire"], ["organizer", "Organizer"], ["coach", "Coach"], ["admin", "Administrator"]];
+
+async function Team() {
+  const me = await requireStaff("/staff/team");
+  if (!isBoss(me)) return <p className="text-muted-foreground">Only the administrator and coaches manage staff accounts.</p>;
+  const { data, error } = await (await createClient()).rpc("list_staff");
+  if (error) return <p role="alert" className="text-destructive">{error.message}</p>;
+  const people = (data ?? []) as Person[];
+  return (
+    <div className="overflow-x-auto rounded-lg border bg-card">
+      <table className="w-full text-sm">
+        <thead className="border-b text-left text-xs text-muted-foreground"><tr><th className="p-3">Account</th><th className="p-3">Asked to be</th><th className="p-3">Now</th><th className="p-3">Decide</th></tr></thead>
+        <tbody>
+          {people.map((p) => (
+            <tr key={p.user_id} className="border-b align-top last:border-0">
+              <td className="p-3 font-medium">{p.email}<span className="block text-xs font-normal text-muted-foreground">since {p.created_at.slice(0, 10)}</span></td>
+              <td className="p-3">{p.asked_role}</td>
+              <td className={`p-3 ${p.status === "approved" ? "text-asa-ok" : p.status === "pending" ? "text-asa-warn" : "text-destructive"}`}>{p.status === "approved" ? p.role : p.status}</td>
+              <td className="p-3">
+                {p.user_id === me.id ? <span className="text-muted-foreground">You</span> : (
+                  <ActionForm action={decideStaff} className="flex flex-wrap items-end gap-2">
+                    <input type="hidden" name="user" value={p.user_id} />
+                    <Choice label="Role" name="role" defaultValue={p.status === "approved" ? p.role : p.asked_role}
+                      options={me.role === "admin" ? ROLES : ROLES.filter(([r]) => r === "umpire" || r === "organizer")} />
+                    <Button size="sm" type="submit" name="status" value="approved">Approve</Button>
+                    <Button size="sm" variant="outline" type="submit" name="status" value="rejected">Turn down</Button>
+                  </ActionForm>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export default function TeamPage() {
+  return (
+    <>
+      <h1 className="mb-2 text-3xl font-extrabold [font-stretch:85%]">Team</h1>
+      <p className="mb-6 text-muted-foreground">New staff ask for an account on the sign-up page. Approve them here and choose what they do. Only the administrator can make coaches or administrators.</p>
+      <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}><Team /></Suspense>
+    </>
+  );
+}
