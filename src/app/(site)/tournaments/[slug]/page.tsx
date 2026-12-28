@@ -10,6 +10,7 @@ import { LiveRefresh } from "@/components/live-refresh";
 import { MatchLine } from "@/components/match-line";
 import { Poster, STATUS_TONE } from "@/components/tournament-card";
 import { categoryFacts, clock, dateRange, FORMAT_LABEL, longDay, moment, startsAt, STATUS_LABEL } from "@/lib/format";
+import { asa } from "@/lib/asa";
 import { publicTournament } from "@/lib/public";
 import { tournamentView } from "@/lib/view";
 
@@ -22,6 +23,10 @@ async function Tournament({ params }: { params: PageProps<"/tournaments/[slug]">
   const t = await publicTournament(slug, { preview: true });
   if (!t) notFound();
   const { categories, labels } = await tournamentView(t);
+  // everyone registered (pending, approved, waiting list), names and clubs only: players can see who they might petition
+  const { data: reg } = await (await asa()).rpc("public_entries", { p_tournament: t.id });
+  const registered = (reg ?? []) as { entry_id: string; category_id: string; label: string; clubs: string; status: string }[];
+  const petitionsOpen = !["draft", "completed", "cancelled"].includes(t.status) && (!t.petition_closes_at || new Date(t.petition_closes_at) > new Date());
   const open = t.status === "registration_open";
   const before = ["upcoming", "registration_open", "registration_closed"].includes(t.status);
   const start = startsAt(t);
@@ -147,8 +152,14 @@ async function Tournament({ params }: { params: PageProps<"/tournaments/[slug]">
           </section>
         )}
 
-        {categories.filter((v) => v.category.draw_status === "published" || approved(v).length > 0).map((v) => {
-          const c = v.category, ok = approved(v);
+        {petitionsOpen && registered.length > 0 && (
+          <p className="rounded-lg border border-asa-yellow bg-asa-yellow/15 p-4 text-sm">
+            <span className="font-semibold">Petitions:</span> think a registered player is above the level of their category? Tap <span className="font-semibold">Petition</span> next to their name{t.petition_closes_at ? ` before ${moment(t.petition_closes_at)}` : ""}. The organizers review every petition with due process.
+          </p>
+        )}
+
+        {categories.filter((v) => v.category.draw_status === "published" || registered.some((r) => r.category_id === v.category.id)).map((v) => {
+          const c = v.category, ok = approved(v), mine = registered.filter((r) => r.category_id === c.id);
           return (
             <section key={c.id} id={`c-${c.id}`} aria-labelledby={`h-${c.id}`} className="scroll-mt-4">
               <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b pb-2">
@@ -157,8 +168,20 @@ async function Tournament({ params }: { params: PageProps<"/tournaments/[slug]">
               </div>
               {c.draw_status === "published" ? <CategoryDraw v={v} labels={labels} /> : (
                 <div>
-                  <h3 className="mb-2 font-semibold">Registered</h3>
-                  <ul className="grid gap-1 text-sm sm:grid-cols-2 md:grid-cols-3">{ok.map((e) => <li key={e.id}>{e.label}</li>)}</ul>
+                  <h3 className="mb-2 font-semibold">Registered ({mine.length})</h3>
+                  <ul className="divide-y rounded-lg border bg-card text-sm">
+                    {mine.map((r) => (
+                      <li key={r.entry_id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5">
+                        <span><span className="font-medium">{r.label}</span>{r.clubs && <span className="text-muted-foreground">, {r.clubs}</span>}</span>
+                        <span className="flex items-center gap-3">
+                          <span className={`text-xs font-semibold ${r.status === "approved" ? "text-asa-ok" : r.status === "waitlisted" ? "text-asa-link" : "text-asa-warn"}`}>
+                            {r.status === "approved" ? "Approved" : r.status === "waitlisted" ? "Waiting list" : "Pending"}
+                          </span>
+                          {petitionsOpen && <Link href={`/tournaments/${t.slug}/petition?entry=${r.entry_id}`} className="text-xs text-asa-link underline underline-offset-2">Petition</Link>}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               )}
             </section>

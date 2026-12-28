@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import Script from "next/script";
 import { startTransition, useActionState, useEffect, useState } from "react";
@@ -80,7 +81,7 @@ function PlayerFields({ n, title, photo }: { n: 1 | 2; title: string; photo: boo
   );
 }
 
-export function RegisterForm({ categories, photo, siteKey, fee, payment }: { categories: Cat[]; photo: boolean; siteKey?: string; fee?: string; payment?: string }) {
+export function RegisterForm({ categories, photo, siteKey, fee, payment, qr }: { categories: Cat[]; photo: boolean; siteKey?: string; fee?: string; payment?: string; qr?: string }) {
   const [state, action, pending] = useActionState<RegisterState, FormData>(register, {});
   const [catId, setCatId] = useState(categories.length === 1 ? categories[0].id : "");
   const cat = categories.find((c) => c.id === catId);
@@ -149,7 +150,16 @@ export function RegisterForm({ categories, photo, siteKey, fee, payment }: { cat
           <fieldset className={box}>
             <legend className="px-1 font-semibold">Payment</legend>
             {fee && <p className="text-sm sm:col-span-2">Registration fee: {fee}.</p>}
-            {payment && <p className="rounded-md bg-muted p-3 text-sm whitespace-pre-line sm:col-span-2"><span className="block font-semibold">How to pay</span>{payment}</p>}
+            {(payment || qr) && (
+              <div className="flex flex-col gap-4 rounded-md bg-muted p-3 text-sm sm:col-span-2 sm:flex-row sm:items-start">
+                {qr && (
+                  <a href={qr} target="_blank" rel="noreferrer" className="shrink-0 self-center rounded-md bg-white p-2 sm:self-start" title="Open the QR code full size">
+                    <Image src={qr} alt="Payment QR code" width={180} height={180} className="size-44 object-contain" />
+                  </a>
+                )}
+                <p className="whitespace-pre-line"><span className="block font-semibold">How to pay</span>{payment}{qr && <span className="mt-2 block text-xs text-muted-foreground">Scan the QR code with GCash or your bank app, or tap it to open it full size.</span>}</p>
+              </div>
+            )}
             <FileField id="proof" label="Proof of payment (optional now)" accept="image/jpeg,image/png,image/webp,application/pdf" required={false}
               hint="A screenshot or PDF of the receipt. If you pay later, send it to the ASA Facebook page." />
             <div className={field}>

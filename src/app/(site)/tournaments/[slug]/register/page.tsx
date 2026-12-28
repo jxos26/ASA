@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageHead } from "@/components/brand";
 import { asa } from "@/lib/asa";
-import { categoryFacts, dateRange } from "@/lib/format";
+import { categoryFacts, dateRange, posterUrl } from "@/lib/format";
 import { publicTournament } from "@/lib/public";
 import type { Category } from "@/lib/types";
 import { RegisterForm } from "./form";
@@ -36,7 +36,7 @@ async function Registration({ params }: { params: PageProps<"/tournaments/[slug]
         {!open || !cats.length ? (
           <p className="text-lg">Registration for this tournament is not open. <Link href={`/tournaments/${t.slug}`} className="text-asa-link underline">Back to the tournament</Link></p>
         ) : (
-          <RegisterForm photo={t.require_id_photo} fee={t.fee_note || undefined} payment={t.payment_info || undefined} siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || undefined}
+          <RegisterForm photo={t.require_id_photo} fee={t.fee_note || undefined} payment={t.payment_info || undefined} qr={posterUrl(t.payment_qr_path) ?? undefined} siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || undefined}
             categories={cats.map((c) => {
               const { group, event } = split(c.name), year = Number((t.starts_on ?? "").slice(0, 4)) || new Date().getFullYear();
               return { id: c.id, name: c.name, discipline: c.discipline, facts: categoryFacts(c), requirements: c.requirements, full: taken(c.id) >= c.capacity, event,

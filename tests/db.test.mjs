@@ -381,6 +381,26 @@ section('registration details: address, Facebook, player photo, references and p
   await refused(async () => call(ORG2, 'asa.set_payment', r.entry_id, 'waived'), 'PT403', 'another organizer cannot change payments');
   await refused(async () => call(null, 'asa.set_payment', r.entry_id, 'paid'), /permission denied/, 'the public cannot mark itself paid');
   await refused(async () => call(ORG, 'asa.set_payment', r.entry_id, 'free'), /paid, unpaid or waived/, 'only paid, unpaid or waived');
+
+  section('petitions: everyone registered is listed, players petition until the deadline, organizers decide');
+  const list = await rows(null, 'asa.public_entries', T);
+  const mine = list.find(x => x.entry_id === r.entry_id);
+  ok(mine && mine.status === 'pending' && mine.label === 'Dan One / Eve Two', 'the public sees pending entries too, by name', mine);
+  ok(mine && !('address' in mine) && !('email' in mine) && !('phone' in mine), 'but nothing private (no address, email or phone)');
+  await refused(async () => call(null, 'asa.file_petition', r.entry_id, { name: 'Pat', contact: 'fb/pat', reason: 'Plays level E in Cagayan.' }), /permission denied/, 'the public cannot file directly (it goes through the website and its anti-bot check)');
+  await refused(async () => call('service', 'asa.file_petition', r.entry_id, { name: 'Pat', contact: 'fb/pat', reason: 'no' }), /reason/, 'a petition needs a real reason');
+  const P = await call('service', 'asa.file_petition', r.entry_id, { name: 'Pat Cruz', contact: 'fb.com/pat', reason: 'Plays level E in Cagayan de Oro leagues.' });
+  ok(P, 'a player files a petition');
+  const [pl1] = await rows(ORG, 'asa.list_petitions', T);
+  ok(pl1?.entry_label === 'Dan One / Eve Two' && pl1.status === 'open' && pl1.petitioner_contact === 'fb.com/pat', 'organizers see it with who filed it', pl1);
+  await refused(async () => rows(ORG2, 'asa.list_petitions', T), 'PT403', 'another organizer cannot see the petitions');
+  await refused(async () => rows(null, 'asa.list_petitions', T), /permission denied/, 'the public cannot see the petitions');
+  await call(ORG, 'asa.decide_petition', P, 'dismissed', 'Benchmark player confirmed level G.');
+  ok((await rows(ORG, 'asa.list_petitions', T))[0].status === 'dismissed', 'an organizer decides it, with a note');
+  await refused(async () => call(ORG2, 'asa.decide_petition', P, 'upheld', ''), 'PT403', 'another organizer cannot decide it');
+  await call(ORG, 'asa.update_tournament', T, { petition_closes_at: '2020-01-01T00:00:00Z' }, await tv());
+  await refused(async () => call('service', 'asa.file_petition', r.entry_id, { name: 'Late Lee', contact: 'fb/lee', reason: 'Too late but trying anyway.' }), /deadline has passed/, 'no petitions after the deadline');
+  await call(ORG, 'asa.update_tournament', T, { petition_closes_at: null }, await tv());
 }
 
 section('Open Play');
