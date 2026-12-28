@@ -46,10 +46,14 @@ tests/                 scoring rules and database tests
 
 ## Set up
 
-1. **Supabase.** Create a project. In the SQL Editor, run `supabase/migrations/20261224000000_asa.sql` (safe to run again). Then:
+1. **Supabase.** Create a project. In the SQL Editor, run each file in `supabase/migrations/` in name order (each is safe to run again). Then:
    - Project Settings → Data API → Exposed schemas: add `asa`.
    - Authentication → Users → Add user (tick Auto Confirm User) with your email, then run the lines at the end of the SQL file to make yourself the administrator.
-2. **Settings.** Copy `.env.example` to `.env.local` and fill it in. Only the `NEXT_PUBLIC_` values are sent to browsers; the rest stay on the server. Never commit `.env.local` or paste secret keys into chat.
+2. **Settings.** Create `.env.local` (git ignores it) with these names. Only the `NEXT_PUBLIC_` values are sent to browsers; the rest stay on the server. Never commit `.env.local` or paste secret keys into chat.
+   - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (Supabase → Project Settings → API Keys)
+   - `NEXT_PUBLIC_SITE_URL` (the site address, for links in emails)
+   - `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` (Cloudflare → Turnstile; required in production)
+   - Optional: `RESEND_API_KEY` and `EMAIL_FROM` (emails), `ANTHROPIC_API_KEY` (reading ID photos), `CRON_SECRET` (daily photo clean-up)
 3. **Run it.**
    ```
    npm install
