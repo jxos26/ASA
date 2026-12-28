@@ -175,7 +175,8 @@ export async function saveScheduleSetup(_p: ActionState, f: FormData): Promise<A
   for (let i = 0; f.has(`day_${i}_date`); i++) {
     const date = text(f, `day_${i}_date`), start = text(f, `day_${i}_start`), end = text(f, `day_${i}_end`);
     if (f.get(`day_${i}_on`) !== "on" || !date) continue;
-    if (!/^\d\d:\d\d$/.test(start) || !/^\d\d:\d\d$/.test(end) || end <= start) return { error: `Check the hours of ${date}: the end must be after the start.` };
+    // "00:00" as the end means midnight (play until the end of the day)
+    if (!/^\d\d:\d\d$/.test(start) || !/^\d\d:\d\d$/.test(end) || (end <= start && end !== "00:00")) return { error: `Check the hours of ${date}: the end must be after the start (00:00 means midnight).` };
     days.push({ date, start, end });
   }
   if (!days.length) return { error: "Choose at least one playing day." };
@@ -226,6 +227,26 @@ export async function runAutoSchedule(_p: ActionState, f: FormData): Promise<Act
   return unplaced.length
     ? { error: `Scheduled ${rows.length} matches, but ${unplaced.length} did not fit. Add playing hours or courts, then run it again.` }
     : { ok: `Scheduled ${rows.length} matches. Check them below, move any by hand, then publish the schedule.` };
+}
+
+/** Makes and publishes the draw of every category that has none yet (at least 2 approved entries, none pending). */
+export async function drawAll(_p: ActionState, f: FormData): Promise<ActionState> {
+  const id = text(f, "id");
+  const db = await asa();
+  const { data: cats } = await db.from("categories").select("id, name, draw_status").eq("tournament_id", id).eq("draw_status", "none").order("sort");
+  const { data: ents } = await db.from("entries").select("category_id").in("category_id", (cats ?? []).map((c) => c.id).concat("00000000-0000-0000-0000-000000000000")).eq("status", "approved");
+  let made = 0;
+  const skipped: string[] = [];
+  for (const c of cats ?? []) {
+    if ((ents ?? []).filter((e) => e.category_id === c.id).length < 2) continue;      // nothing to draw yet
+    const g = await call("generate_draw", { p_category: c.id });
+    const p = g.error ? g : await call("publish_draw", { p_category: c.id });
+    if (p.error) skipped.push(`${c.name}: ${p.error}`);
+    else made++;
+  }
+  refresh();
+  if (skipped.length) return { error: `Published ${made} draws. Not done: ${skipped.join(" ")}` };
+  return { ok: made ? `Made and published ${made} draws. Next: Match Control, Schedule.` : "Every category with players already has a draw." };
 }
 
 export async function publishSchedule(_p: ActionState, f: FormData): Promise<ActionState> {

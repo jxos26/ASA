@@ -19,7 +19,8 @@ export function slotsOf(days: Day[], minutes: number): Slot[] {
   const out: Slot[] = [];
   for (const d of days) {
     const [sh, sm] = d.start.split(":").map(Number), [eh, em] = d.end.split(":").map(Number);
-    for (let t = sh * 60 + sm; t + minutes <= eh * 60 + em; t += minutes) {
+    const startMin = sh * 60 + sm, endMin = eh * 60 + em <= startMin ? 24 * 60 : eh * 60 + em;   // an end of 00:00 = midnight
+    for (let t = startMin; t + minutes <= endMin; t += minutes) {
       const time = `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
       out.push({ index: out.length, date: d.date, time, at: new Date(`${d.date}T${time}:00+08:00`).toISOString() });
     }

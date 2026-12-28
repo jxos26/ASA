@@ -7,6 +7,12 @@ assert.equal(slots.length, 6, '4 slots on day 1 (8:00-10:00), 2 on day 2');
 assert.equal(slots[0].at, '2027-02-06T00:00:00.000Z', '8:00 Manila is midnight UTC');
 assert.equal(slots[4].time, '08:00', 'day 2 starts again at 8:00');
 
+// playing until midnight: an end of 00:00 means the end of the day (8:00 to 24:00 = 32 half-hour slots, the last at 23:30)
+const late = slotsOf([{ date: '2027-01-09', start: '08:00', end: '00:00' }], 30);
+assert.equal(late.length, 32, '8:00 to midnight gives 32 half-hour slots');
+assert.equal(late.at(-1)!.time, '23:30', 'the last match starts at 23:30');
+assert.equal(slotsOf([{ date: '2027-01-09', start: '08:00', end: '23:00' }], 30).length, 30, '8:00 to 23:00 gives 30 slots');
+
 const M = (id: string, round: number, people: string[], feeders: string[] = [], category = 'A'): PlanMatch => ({ id, category, round, position: Number(id.slice(1)) || 0, people, feeders });
 const slotOf = (plan: { match: string; at: string }[], id: string) => slots.findIndex((s) => s.at === plan.find((p) => p.match === id)!.at);
 

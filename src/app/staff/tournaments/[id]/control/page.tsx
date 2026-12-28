@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { asa } from "@/lib/asa";
 import { localInput, roundName, score, when } from "@/lib/format";
 import { TOURNAMENT_COLUMNS } from "@/lib/public";
+import { slotsOf } from "@/lib/schedule";
 import { requireStaff } from "@/lib/staff";
 import type { Match, Tournament } from "@/lib/types";
 import { tournamentView } from "@/lib/view";
@@ -57,7 +58,7 @@ function playingDays(t: Tournament) {
 function SchedulePanel({ t, scheduled, open }: { t: Tournament; scheduled: number; open: number }) {
   const days = playingDays(t);
   const ids = <><input type="hidden" name="id" value={t.id} /><input type="hidden" name="version" value={t.version} /></>;
-  const slots = days.reduce((n, d) => { const [a, b] = [d.start, d.end].map((x) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5))); return n + Math.max(0, Math.floor((b - a) / t.match_minutes)); }, 0);
+  const slots = slotsOf(days.filter((d) => d.on), t.match_minutes).length;      // same count the auto-schedule uses (00:00 = midnight)
   return (
     <details className="rounded-lg border bg-card" open={!t.schedule_days.length || scheduled < open}>
       <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 p-4">
@@ -69,7 +70,7 @@ function SchedulePanel({ t, scheduled, open }: { t: Tournament; scheduled: numbe
       <div className="grid gap-6 border-t p-4 lg:grid-cols-2">
         <ActionForm action={saveScheduleSetup} className="grid content-start gap-3">
           {ids}
-          <p className="font-semibold">1. Playing days and hours (Manila time)</p>
+          <p className="font-semibold">1. Playing days and hours (Manila time; 00:00 = midnight)</p>
           {days.length ? days.map((d, i) => (
             <div key={d.date} className="flex flex-wrap items-end gap-2">
               <input type="hidden" name={`day_${i}_date`} value={d.date} />

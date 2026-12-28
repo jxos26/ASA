@@ -12,7 +12,7 @@ import { categoryFacts, FORMAT_LABEL, localInput, moment, posterUrl, STATUS_LABE
 import { TOURNAMENT_COLUMNS } from "@/lib/public";
 import { requireStaff } from "@/lib/staff";
 import type { Category, Tournament, TournamentStatus } from "@/lib/types";
-import { decidePetition, setStatus, updateTournament } from "../../actions";
+import { decidePetition, drawAll, setStatus, updateTournament } from "../../actions";
 
 export const metadata: Metadata = { title: "Tournament" };
 
@@ -74,7 +74,16 @@ async function Manage({ params }: { params: PageProps<"/staff/tournaments/[id]">
       )}
 
       <section>
-        <h2 className="mb-3 text-xl font-bold">Categories</h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-bold">Categories</h2>
+          {manage && categories.some((c) => c.draw_status === "none" && count(c.id, "approved") > 1) && (
+            <ActionForm action={drawAll} confirm="Make and publish the draw of every category that has players and no draw yet? Players see the draws right away." className="flex items-center gap-2">
+              <input type="hidden" name="id" value={t.id} />
+              <span className="text-sm text-muted-foreground">{categories.filter((c) => c.draw_status === "none" && count(c.id, "approved") > 1).length} categories ready for a draw</span>
+              <Button type="submit" size="sm">Make and publish all draws</Button>
+            </ActionForm>
+          )}
+        </div>
         {categories.length ? (
           <ul className="divide-y rounded-lg border bg-card">
             {categories.map((c) => (
