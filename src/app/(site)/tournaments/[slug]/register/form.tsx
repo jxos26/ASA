@@ -6,11 +6,13 @@ import { startTransition, useActionState, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { register, type RegisterState } from "./actions";
 
-type Cat = { id: string; name: string; discipline: "singles" | "doubles"; facts: string; full: boolean };
+type Cat = { id: string; name: string; discipline: "singles" | "doubles"; facts: string; requirements: string; full: boolean;
+  kind: "age" | "level"; group: string; event: string };
+const KIND_LABEL = { age: "Age group", level: "Level category" } as const;
 declare global { interface Window { turnstile?: { reset: () => void } } }
 
 /** Shrinks a phone photo to at most 1200 px (JPEG, about 200 KB) before upload, so up to five pictures fit in one request. */
@@ -82,6 +84,10 @@ export function RegisterForm({ categories, photo, siteKey, fee, payment }: { cat
   const [state, action, pending] = useActionState<RegisterState, FormData>(register, {});
   const [catId, setCatId] = useState(categories.length === 1 ? categories[0].id : "");
   const cat = categories.find((c) => c.id === catId);
+  const kinds = (["age", "level"] as const).filter((k) => categories.some((c) => c.kind === k));
+  const [kind, setKind] = useState<"age" | "level" | null>(kinds.length === 1 ? kinds[0] : null);
+  const shown = categories.filter((c) => c.kind === kind);
+  const groups = [...new Set(shown.map((c) => c.group))];
   const [sizeError, setSizeError] = useState("");
   useEffect(() => { if (state.error) window.turnstile?.reset(); }, [state]);   // a token works once
 
@@ -95,14 +101,34 @@ export function RegisterForm({ categories, photo, siteKey, fee, payment }: { cat
       const data = new FormData(e.currentTarget);
       startTransition(() => action(data));
     }} className="grid gap-5">
-      <div className={field}>
-        <Label htmlFor="category">Category</Label>
-        <NativeSelect id="category" name="category" required value={catId} onChange={(e) => setCatId(e.target.value)} className="w-full [&_select]:h-11">
-          <NativeSelectOption value="" disabled>Choose a category</NativeSelectOption>
-          {categories.map((c) => <NativeSelectOption key={c.id} value={c.id}>{c.name}: {c.facts}{c.full ? " (full: waiting list)" : ""}</NativeSelectOption>)}
-        </NativeSelect>
-        <p className="text-xs text-muted-foreground">Playing more than one category? Register once for each.</p>
-      </div>
+      {kinds.length > 1 && (
+        <fieldset className="grid gap-2">
+          <legend className="mb-2 text-sm font-medium">What are you joining?</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {kinds.map((k) => (
+              <label key={k} className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border bg-card p-3 text-center font-semibold has-checked:border-asa-navy has-checked:bg-asa-navy has-checked:text-white has-focus-visible:ring-2 has-focus-visible:ring-ring">
+                <input type="radio" name="kind" value={k} checked={kind === k} onChange={() => { setKind(k); setCatId(""); }} className="sr-only" />
+                {KIND_LABEL[k]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      {kind && (
+        <div className={field}>
+          <Label htmlFor="category">Category</Label>
+          <NativeSelect id="category" name="category" required value={catId} onChange={(e) => setCatId(e.target.value)} className="w-full [&_select]:h-11">
+            <NativeSelectOption value="" disabled>Choose your {kind === "age" ? "age group and event" : "level and event"}</NativeSelectOption>
+            {groups.map((g) => (
+              <NativeSelectOptGroup key={g} label={g}>
+                {shown.filter((c) => c.group === g).map((c) => <NativeSelectOption key={c.id} value={c.id}>{c.event}{c.full ? " (full: waiting list)" : ""}</NativeSelectOption>)}
+              </NativeSelectOptGroup>
+            ))}
+          </NativeSelect>
+          {cat ? <p className="text-sm text-muted-foreground"><span className="font-medium text-foreground">{cat.name}.</span> {cat.facts}.{cat.requirements ? ` ${cat.requirements}` : ""}</p>
+            : <p className="text-xs text-muted-foreground">Playing more than one category? Register once for each.</p>}
+        </div>
+      )}
       {cat && (
         <>
           <PlayerFields n={1} title={cat.discipline === "doubles" ? "Player 1" : "Player"} photo={photo} />

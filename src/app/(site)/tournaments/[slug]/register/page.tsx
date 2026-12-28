@@ -11,6 +11,13 @@ import { RegisterForm } from "./form";
 
 export const metadata: Metadata = { title: "Register" };
 
+// "U12 Boys' Singles" -> group "U12", event "Boys' Singles", so the form can list categories by age group or level
+const EVENT = /s+((?:Boys'?|Girls'?|Men's|Women's|Mixed|Open)s+(?:Singles|Doubles))$/i;
+function split(name: string) {
+  const m = name.match(EVENT);
+  return m ? { group: name.slice(0, m.index).trim() || "Other", event: m[1] } : { group: "Other", event: name };
+}
+
 async function Registration({ params }: { params: PageProps<"/tournaments/[slug]/register">["params"] }) {
   const { slug } = await params;
   const t = await publicTournament(slug);
@@ -30,7 +37,12 @@ async function Registration({ params }: { params: PageProps<"/tournaments/[slug]
           <p className="text-lg">Registration for this tournament is not open. <Link href={`/tournaments/${t.slug}`} className="text-asa-link underline">Back to the tournament</Link></p>
         ) : (
           <RegisterForm photo={t.require_id_photo} fee={t.fee_note || undefined} payment={t.payment_info || undefined} siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || undefined}
-            categories={cats.map((c) => ({ id: c.id, name: c.name, discipline: c.discipline, facts: categoryFacts(c), full: taken(c.id) >= c.capacity }))} />
+            categories={cats.map((c) => {
+              const { group, event } = split(c.name), year = Number((t.starts_on ?? "").slice(0, 4)) || new Date().getFullYear();
+              return { id: c.id, name: c.name, discipline: c.discipline, facts: categoryFacts(c), requirements: c.requirements, full: taken(c.id) >= c.capacity, event,
+                kind: c.max_age != null ? "age" as const : "level" as const,
+                group: c.max_age != null ? `${group} (born ${year - c.max_age} or later)` : group };
+            })} />
         )}
       </div>
     </>
