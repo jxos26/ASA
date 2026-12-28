@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { archiveExtra, correct, enterResult, extraMatch, outcome, planMatch } from "@/app/staff/actions";
+import { archiveExtra, correct, enterResult, extraMatch, outcome, planMatch, publishSchedule, runAutoSchedule, saveScheduleSetup } from "@/app/staff/actions";
 import { ActionForm } from "@/components/action-form";
 import { courtsOf, type CourtMatch } from "@/components/court-board";
 import { Choice, Field } from "@/components/field";
@@ -38,6 +38,76 @@ function Sides({ x, labels }: { x: CourtMatch; labels: Record<string, string> })
         </p>
       ))}
     </div>
+  );
+}
+
+/** The playing days of the tournament (saved ones, or every day from the first to the last day, 8:00 to 20:00). */
+function playingDays(t: Tournament) {
+  if (t.schedule_days.length) return t.schedule_days.map((d) => ({ ...d, on: true }));
+  const out: { date: string; start: string; end: string; on: boolean }[] = [];
+  if (!t.starts_on) return out;
+  const last = t.ends_on ?? t.starts_on;
+  for (let d = new Date(t.starts_on + "T00:00:00Z"); d.toISOString().slice(0, 10) <= last && out.length < 7; d.setUTCDate(d.getUTCDate() + 1)) {
+    out.push({ date: d.toISOString().slice(0, 10), start: (t.start_time ?? "08:00").slice(0, 5), end: "20:00", on: true });
+  }
+  return out;
+}
+
+/** Schedule: playing days and hours, then one click to fill every match into court and time slots, then publish. */
+function SchedulePanel({ t, scheduled, open }: { t: Tournament; scheduled: number; open: number }) {
+  const days = playingDays(t);
+  const ids = <><input type="hidden" name="id" value={t.id} /><input type="hidden" name="version" value={t.version} /></>;
+  const slots = days.reduce((n, d) => { const [a, b] = [d.start, d.end].map((x) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5))); return n + Math.max(0, Math.floor((b - a) / t.match_minutes)); }, 0);
+  return (
+    <details className="rounded-lg border bg-card" open={!t.schedule_days.length || scheduled < open}>
+      <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 p-4">
+        <span className="text-xl font-bold">Schedule</span>
+        <span className="text-sm text-muted-foreground">
+          {scheduled} of {open} matches have a court and time{t.schedule_public ? ". Public" : ". Not public yet"}
+        </span>
+      </summary>
+      <div className="grid gap-6 border-t p-4 lg:grid-cols-2">
+        <ActionForm action={saveScheduleSetup} className="grid content-start gap-3">
+          {ids}
+          <p className="font-semibold">1. Playing days and hours (Manila time)</p>
+          {days.length ? days.map((d, i) => (
+            <div key={d.date} className="flex flex-wrap items-end gap-2">
+              <input type="hidden" name={`day_${i}_date`} value={d.date} />
+              <label className="flex h-9 min-w-36 items-center gap-2 text-sm font-medium"><input type="checkbox" name={`day_${i}_on`} defaultChecked={d.on} className="size-4" />{new Date(d.date + "T00:00:00Z").toLocaleDateString("en-PH", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })}</label>
+              <Field label="From" name={`day_${i}_start`} type="time" defaultValue={d.start} className="w-32" />
+              <Field label="To" name={`day_${i}_end`} type="time" defaultValue={d.end} className="w-32" />
+            </div>
+          )) : <p className="text-sm text-destructive">Set the first and last day in the tournament details first.</p>}
+          <div className="flex flex-wrap items-end gap-2">
+            <Field label="Minutes per match" name="match_minutes" type="number" min={10} max={180} defaultValue={t.match_minutes} className="w-36" />
+            <Field label="Courts" name="court_count" type="number" min={1} max={40} defaultValue={t.court_count} className="w-24" />
+            <Button type="submit" variant="outline">Save</Button>
+          </div>
+          <p className="text-xs text-muted-foreground">Room for about {slots * t.court_count} matches ({slots} time slots × {t.court_count} courts). Players always get at least one slot of rest.</p>
+        </ActionForm>
+        <div className="grid content-start gap-4">
+          <div className="grid gap-2">
+            <p className="font-semibold">2. Fill the schedule</p>
+            <p className="text-sm text-muted-foreground">Puts every match on a court and a time: earlier rounds first, a knockout match after the matches that lead to it, and rest for every player, also across categories.</p>
+            <div className="flex flex-wrap gap-2">
+              <ActionForm action={runAutoSchedule}><input type="hidden" name="id" value={t.id} /><input type="hidden" name="mode" value="fill" /><Button type="submit">Schedule matches without a time</Button></ActionForm>
+              <ActionForm action={runAutoSchedule} confirm="Plan every match that has not started again? Times you set by hand will change.">
+                <input type="hidden" name="id" value={t.id} /><input type="hidden" name="mode" value="replan" /><Button type="submit" variant="outline">Plan everything again</Button>
+              </ActionForm>
+            </div>
+            <p className="text-xs text-muted-foreground">After the group stage, advance to the knockout, then run it again to schedule the knockout matches.</p>
+          </div>
+          <div className="grid gap-2">
+            <p className="font-semibold">3. Show it to players</p>
+            <ActionForm action={publishSchedule} className="flex flex-wrap items-center gap-2">
+              {ids}<input type="hidden" name="public" value={t.schedule_public ? "0" : "1"} />
+              <Button type="submit" variant={t.schedule_public ? "outline" : "default"}>{t.schedule_public ? "Hide the schedule" : "Publish the schedule"}</Button>
+              <Link href={`/tournaments/${t.slug}/schedule`} target="_blank" className="text-sm text-asa-link underline">See the schedule page</Link>
+            </ActionForm>
+          </div>
+        </div>
+      </div>
+    </details>
   );
 }
 
@@ -118,6 +188,7 @@ async function Control({ params }: { params: PageProps<"/staff/tournaments/[id]/
   const waiting = all.filter((x) => x.m.status === "pending");
   const done = all.filter((x) => x.m.status === "finished").sort((a, b) => (b.m.finished_at ?? "").localeCompare(a.m.finished_at ?? ""));
   const list = "divide-y rounded-lg border bg-card";
+  const notDone = all.filter((x) => x.m.status === "pending" || x.m.status === "ready");
 
   return (
     <div className="space-y-8">
@@ -136,6 +207,8 @@ async function Control({ params }: { params: PageProps<"/staff/tournaments/[id]/
           </p>
         </div>
       </div>
+
+      {all.length > 0 && <SchedulePanel t={t} scheduled={notDone.filter((x) => x.m.scheduled_at && x.m.court).length} open={notDone.length} />}
 
       {!all.length && <p className="rounded-lg border bg-card p-5 text-muted-foreground">No published draws yet. Make and publish a draw on a category page, then plan the matches here.</p>}
 

@@ -429,6 +429,22 @@ section('Open Play');
   await refused(async () => call(UMP, 'asa.op_add_player', S, 'Late'), /closed/, 'a closed session takes no one new');
 }
 
+section('the schedule: playing days, the auto-schedule saved in one go, published or not');
+{
+  await call(ORG, 'asa.update_tournament', T, { schedule_days: [{ date: '2027-03-01', start: '08:00', end: '20:00' }], schedule_public: true }, await tv());
+  const tt = (await sys('select schedule_days, schedule_public from asa.tournaments where id = $1', [T]))[0];
+  ok(tt.schedule_public === true && tt.schedule_days[0].start === '08:00', 'organizers save the playing days and publish the schedule');
+  const open = (await sys(`select m.id from asa.matches m join asa.categories c on c.id = m.category_id where c.tournament_id = $1 and m.status in ('pending','ready') and m.archived_at is null limit 2`, [T])).map(r => r.id);
+  const doneId = (await sys(`select m.id from asa.matches m join asa.categories c on c.id = m.category_id where c.tournament_id = $1 and m.status = 'finished' limit 1`, [T]))[0]?.id;
+  const rowsIn = [...open.map((id, i) => ({ match: id, court: String(i + 1), at: '2027-03-01T00:00:00Z' })), ...(doneId ? [{ match: doneId, court: '9', at: '2027-03-01T01:00:00Z' }] : [])];
+  await refused(async () => call(ORG2, 'asa.apply_schedule', T, rowsIn), 'PT403', 'another organizer cannot schedule this tournament');
+  await refused(async () => call(null, 'asa.apply_schedule', T, rowsIn), /permission denied/, 'the public cannot schedule');
+  const n = await call(ORG, 'asa.apply_schedule', T, rowsIn);
+  ok(n === open.length, 'the auto-schedule sets court and time of the open matches in one go', n);
+  ok(open.length === 0 || (await match(open[0])).court === '1', 'the court is saved');
+  if (doneId) ok((await match(doneId)).court !== '9', 'a finished match is left alone');
+}
+
 section('a cancelled tournament takes no more results');
 await call(ORG, 'asa.set_tournament_status', T, 'cancelled', await tv(), 'Venue flooded');
 await refused(async () => call(ORG, 'asa.correct_result', FIN, [[21, 1], [21, 1]], 'late fix', (await match(FIN)).version, false), /cancelled/, 'no corrections after cancelling');

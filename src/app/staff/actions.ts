@@ -5,7 +5,10 @@ import { redirect } from "next/navigation";
 import { asa, call, int, text, type ActionState } from "@/lib/asa";
 import { sendEmail } from "@/lib/email";
 import { dateRange, fromLocalInput, posterUrl } from "@/lib/format";
+import { TOURNAMENT_COLUMNS } from "@/lib/public";
+import { autoSchedule, slotAt, slotsOf, type Day, type PlanMatch } from "@/lib/schedule";
 import { adminClient } from "@/lib/supabase/admin";
+import { MATCH_COLUMNS, type Match, type Tournament } from "@/lib/types";
 import { createClient } from "@/lib/supabase/server";
 
 // Every staff change. Each one calls a database function in supabase/migrations, which checks who is asking,
@@ -165,6 +168,72 @@ export async function swap(_p: ActionState, f: FormData): Promise<ActionState> {
 }
 
 // ---------------------------------------------------------------- match day
+// ---------------------------------------------------------------- the schedule
+/** The playing days and hours, minutes per match and number of courts (Match Control, Schedule). */
+export async function saveScheduleSetup(_p: ActionState, f: FormData): Promise<ActionState> {
+  const days: Day[] = [];
+  for (let i = 0; f.has(`day_${i}_date`); i++) {
+    const date = text(f, `day_${i}_date`), start = text(f, `day_${i}_start`), end = text(f, `day_${i}_end`);
+    if (f.get(`day_${i}_on`) !== "on" || !date) continue;
+    if (!/^\d\d:\d\d$/.test(start) || !/^\d\d:\d\d$/.test(end) || end <= start) return { error: `Check the hours of ${date}: the end must be after the start.` };
+    days.push({ date, start, end });
+  }
+  if (!days.length) return { error: "Choose at least one playing day." };
+  return done(await call("update_tournament", {
+    p_id: text(f, "id"), p_version: int(f, "version"),
+    p: { schedule_days: days, match_minutes: int(f, "match_minutes") ?? 30, court_count: int(f, "court_count") ?? 10 },
+  }), "Playing days saved.");
+}
+
+/** Fills matches into court and time slots (src/lib/schedule.ts). mode "fill": only matches without a time; "replan": every match not started. */
+export async function runAutoSchedule(_p: ActionState, f: FormData): Promise<ActionState> {
+  const id = text(f, "id"), replan = text(f, "mode") === "replan";
+  const db = await asa();
+  const { data: tr } = await db.from("tournaments").select(TOURNAMENT_COLUMNS).eq("id", id).maybeSingle();
+  if (!tr) return { error: "That tournament was not found." };
+  const t = tr as Tournament;
+  if (!t.schedule_days.length) return { error: "Save the playing days first." };
+  const { data: cats } = await db.from("categories").select("id, name, draw_status").eq("tournament_id", id);
+  const categories = (cats ?? []) as { id: string; name: string; draw_status: string }[];
+  const { data: ms } = await db.from("matches").select(MATCH_COLUMNS).in("category_id", categories.map((c) => c.id).concat("00000000-0000-0000-0000-000000000000")).is("archived_at", null);
+  const matches = ((ms ?? []) as Match[]).filter((m) => m.kind === "extra" || categories.find((c) => c.id === m.category_id)?.draw_status === "published");
+  // who plays in each entry, by name and birth date, so a player in two categories is one person
+  const people = new Map<string, string[]>();
+  for (const c of categories) {
+    const { data: rows } = await db.rpc("list_entries", { p_category: c.id });
+    for (const e of (rows ?? []) as { id: string; players: { full_name: string; birth_date: string | null }[] }[]) {
+      people.set(e.id, e.players.map((p) => `${p.full_name.trim().toLowerCase()}|${p.birth_date ?? ""}`));
+    }
+  }
+  const slots = slotsOf(t.schedule_days, t.match_minutes);
+  const courts = Array.from({ length: t.court_count }, (_, i) => String(i + 1));
+  const open = matches.filter((m) => m.status === "pending" || m.status === "ready");
+  const openIds = new Set(open.map((m) => m.id));
+  const plan: PlanMatch[] = open.map((m) => {
+    const keep = !replan && m.scheduled_at && m.court ? slotAt(slots, m.scheduled_at) : -1;
+    return {
+      id: m.id, category: categories.find((c) => c.id === m.category_id)?.name ?? "", round: m.round, position: m.position,
+      people: [m.entry1_id, m.entry2_id].flatMap((e) => (e ? people.get(e) ?? [] : [])),
+      feeders: matches.filter((x) => x.next_match_id === m.id && openIds.has(x.id)).map((x) => x.id),   // played matches no longer hold anything up
+      ...(keep >= 0 ? { fixed: { slot: keep, court: m.court! } } : {}),
+    };
+  });
+  if (!plan.some((m) => !m.fixed)) return { ok: "Every match already has a court and a time." };
+  const { plan: rows, unplaced } = autoSchedule(plan, slots, courts);
+  const r = await call<number>("apply_schedule", { p_tournament: id, p_rows: rows });
+  if (r.error) return { error: r.error };
+  refresh();
+  return unplaced.length
+    ? { error: `Scheduled ${rows.length} matches, but ${unplaced.length} did not fit. Add playing hours or courts, then run it again.` }
+    : { ok: `Scheduled ${rows.length} matches. Check them below, move any by hand, then publish the schedule.` };
+}
+
+export async function publishSchedule(_p: ActionState, f: FormData): Promise<ActionState> {
+  const on = text(f, "public") === "1";
+  return done(await call("update_tournament", { p_id: text(f, "id"), p_version: int(f, "version"), p: { schedule_public: on } }),
+    on ? "The schedule is now public." : "The schedule is hidden from players.");
+}
+
 /** Match Control row: court, start time and umpire in one save (only what changed is sent, each with the match version). */
 export async function planMatch(_p: ActionState, f: FormData): Promise<ActionState> {
   const match = text(f, "match");

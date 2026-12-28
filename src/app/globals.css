@@ -137,6 +137,34 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
+/* Tournament pages: dark navy and sporty (like the TV boards). Everything inside that uses the colour tokens
+   (cards, borders, muted text, tables, the bracket) turns dark by itself. */
+.asa-dark {
+  --background: #060642;
+  --foreground: #FFFFFF;
+  --card: #0E1060;
+  --card-foreground: #FFFFFF;
+  --popover: #0E1060;
+  --popover-foreground: #FFFFFF;
+  --primary: #E5E32B;
+  --primary-foreground: #060642;
+  --secondary: #171A72;
+  --secondary-foreground: #FFFFFF;
+  --muted: #141770;
+  --muted-foreground: rgb(255 255 255 / 0.66);
+  --accent: #1B1F80;
+  --accent-foreground: #FFFFFF;
+  --border: rgb(255 255 255 / 0.13);
+  --input: rgb(255 255 255 / 0.22);
+  --ring: #E5E32B;
+  --destructive: #FF8A84;
+  --asa-link: #8FD0FF;
+  --asa-ok: #A6DB72;
+  --asa-warn: #F2D14A;
+  background: var(--background);
+  color: var(--foreground);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

@@ -6,7 +6,7 @@ import type { CategoryView } from "@/lib/view";
 const PLACE = ["", "Champion", "Runner-up", "Third place"];
 
 /** A category's results: podium, group tables, the knockout bracket, and group matches. */
-export function CategoryDraw({ v, labels }: { v: CategoryView; labels: Record<string, string> }) {
+export function CategoryDraw({ v, labels, podium = true }: { v: CategoryView; labels: Record<string, string>; podium?: boolean }) {
   const groupMatches = v.matches.filter((m) => m.kind === "group");
   const extra = v.matches.filter((m) => m.kind === "extra");
   const ko = v.matches.filter((m) => m.kind === "knockout");
@@ -14,7 +14,7 @@ export function CategoryDraw({ v, labels }: { v: CategoryView; labels: Record<st
   if (!v.matches.length) return <p className="text-muted-foreground">The draw is published here once registration closes.</p>;
   return (
     <div className="space-y-6">
-      {v.podium.length > 0 && (
+      {podium && v.podium.length > 0 && (
         <ol className="flex flex-wrap gap-3" aria-label="Podium">
           {v.podium.map((p) => (
             <li key={p.entry_id + p.place} className={`rounded-md px-4 py-3 ${p.place === 1 ? "bg-asa-yellow text-asa-navy" : "border bg-card"}`}>

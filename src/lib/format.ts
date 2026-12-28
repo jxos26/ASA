@@ -81,3 +81,10 @@ export function moment(ts: string | null) {
   if (!ts) return "";
   return new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: SITE_TZ }).format(new Date(ts));
 }
+
+/** "2027-02-06" and "08:30" for a time, in the academy's time zone (for grouping a schedule by day and time). */
+export function manila(ts: string) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: SITE_TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .formatToParts(new Date(ts)).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
+}
