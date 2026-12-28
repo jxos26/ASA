@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Script from "next/script";
-import { useActionState, useEffect, useState } from "react";
+import { startTransition, useActionState, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,13 +31,14 @@ async function shrink(input: HTMLInputElement) {
 // Vercel takes at most 4.5 MB per request; stop before that so the player gets a clear message, not an error page
 const MAX_TOTAL = 4_000_000;
 
-/** Blocks sending when the attached files together are too big. */
-function tooBig(e: React.FormEvent<HTMLFormElement>, say: (m: string) => void) {
-  const total = [...e.currentTarget.querySelectorAll<HTMLInputElement>("input[type=file]")].reduce((n, i) => n + (i.files?.[0]?.size ?? 0), 0);
-  if (total <= MAX_TOTAL) return say("");
-  e.preventDefault();
-  say(`The attached files add up to ${(total / 1e6).toFixed(1)} MB; the limit is 4 MB. Use smaller pictures, or a screenshot instead of a PDF for the receipt.`);
+/** The message to show when the attached files together are too big, or "". */
+function tooBig(form: HTMLFormElement) {
+  const total = [...form.querySelectorAll<HTMLInputElement>("input[type=file]")].reduce((n, i) => n + (i.files?.[0]?.size ?? 0), 0);
+  return total <= MAX_TOTAL ? "" : (`The attached files add up to ${(total / 1e6).toFixed(1)} MB; the limit is 4 MB. Use smaller pictures, or a screenshot instead of a PDF for the receipt.`);
 }
+
+// Sent by hand (not <form action>) so that after an error the form keeps what was typed and the chosen files;
+// React clears a form after its action runs.
 
 const field = "grid content-start gap-1.5";          // content-start: a field beside a taller one keeps its input right under its label
 const box = "grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2";
@@ -86,7 +87,14 @@ export function RegisterForm({ categories, photo, siteKey, fee }: { categories: 
 
   if (state.done) return <p role="status" className="rounded-lg border border-asa-green bg-asa-green/10 p-5 text-lg">{state.ok}</p>;
   return (
-    <form action={action} onSubmit={(e) => tooBig(e, setSizeError)} className="grid gap-5">
+    <form onSubmit={(e) => {
+      e.preventDefault();
+      const big = tooBig(e.currentTarget);
+      setSizeError(big);
+      if (big) return;
+      const data = new FormData(e.currentTarget);
+      startTransition(() => action(data));
+    }} className="grid gap-5">
       <div className={field}>
         <Label htmlFor="category">Category</Label>
         <NativeSelect id="category" name="category" required value={catId} onChange={(e) => setCatId(e.target.value)} className="w-full [&_select]:h-11">
