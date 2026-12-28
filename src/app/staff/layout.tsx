@@ -4,7 +4,7 @@ import { signOut } from "@/app/(site)/sign-in/actions";
 
 const NAV = [
   { href: "/staff", label: "Tournaments" },
-  { href: "/staff/open-play", label: "Open Play" },
+  // Open Play is hidden for now; put this back to show it: { href: "/staff/open-play", label: "Open Play" },
   { href: "/staff/team", label: "Team" },
   { href: "/umpire", label: "My matches" },
 ];

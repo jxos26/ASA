@@ -6,7 +6,7 @@ const NAV = [
   { href: "/", label: "Home" },
   { href: "/about", label: "About" },
   { href: "/tournaments", label: "Tournaments" },
-  { href: "/open-play", label: "Open Play" },
+  // Open Play is hidden for now; put this back to show it: { href: "/open-play", label: "Open Play" },
 ];
 
 // The public website: Home, About, Tournaments, Open Play, registration, and staff sign-in.
