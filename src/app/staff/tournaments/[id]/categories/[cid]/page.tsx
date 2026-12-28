@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { decide, addEntry, checkIn, drawStep, setSeed, swap } from "@/app/staff/actions";
+import { decide, addEntry, checkIn, drawStep, setPayment, setSeed, swap } from "@/app/staff/actions";
 import { ActionForm } from "@/components/action-form";
 import { CategoryDraw } from "@/components/category-draw";
 import { Choice, Field } from "@/components/field";
@@ -18,8 +18,25 @@ import { tournamentView } from "@/lib/view";
 export const metadata: Metadata = { title: "Category" };
 
 type Player = { id: string; full_name: string; birth_date: string | null; gender: string | null; email: string; phone: string; club: string;
+  address?: string; facebook?: string; photo_path?: string | null;
   id_photo_path: string | null; id_check: { birth_date: string | null; readable: boolean; matches: boolean | null; note: string } | null };
-type Row = { id: string; label: string; status: string; reason: string; seed: number | null; version: number; players: Player[]; checked_in_at?: string | null };
+type Row = { id: string; label: string; status: string; reason: string; seed: number | null; version: number; players: Player[]; checked_in_at?: string | null;
+  payment_status?: string; reference_names?: string; payment_note?: string; has_payment_proof?: boolean };
+
+const PAID_TONE: Record<string, string> = { paid: "text-asa-ok", waived: "text-asa-link", unpaid: "text-asa-warn" };
+
+/** One player's contact details and links to their private photos (opened through /staff/id-photo, organizers only). */
+function PlayerDetails({ p }: { p: Player }) {
+  const bits = [p.address, p.phone, p.club && p.club.toLowerCase() !== "none" ? p.club : ""].filter(Boolean);
+  return (
+    <span className="block text-xs text-muted-foreground">
+      {bits.join(" · ")}
+      {p.facebook && <span className="block">Facebook: {/^https?:\/\//.test(p.facebook)
+        ? <a href={p.facebook} target="_blank" rel="noreferrer" className="text-asa-link underline">{p.facebook.replace(/^https?:\/\/(www\.)?/, "")}</a> : p.facebook}</span>}
+      {p.photo_path && <Link href={`/staff/id-photo/${p.id}?kind=photo`} target="_blank" className="mr-2 text-asa-link underline">Player photo</Link>}
+    </span>
+  );
+}
 
 const TONE: Record<string, string> = { approved: "text-asa-ok", pending: "text-asa-warn", waitlisted: "text-asa-link", rejected: "text-destructive", withdrawn: "text-muted-foreground" };
 
@@ -81,16 +98,28 @@ async function CategoryAdmin({ params }: { params: PageProps<"/staff/tournaments
           <div className="overflow-x-auto rounded-lg border bg-card">
             <table className="w-full text-sm">
               <thead className="border-b text-left text-xs text-muted-foreground">
-                <tr><th className="p-3">Entry</th><th className="p-3">Players</th><th className="p-3">Status</th><th className="p-3">Seed</th><th className="p-3">Arrived</th>{manage && <th className="p-3">Decide</th>}</tr>
+                <tr><th className="p-3">Entry</th><th className="p-3">Players</th><th className="p-3">Status</th>{manage && <th className="p-3">Payment</th>}<th className="p-3">Seed</th><th className="p-3">Arrived</th>{manage && <th className="p-3">Decide</th>}</tr>
               </thead>
               <tbody>
                 {entries.map((e) => (
                   <tr key={e.id} data-entry={e.id} className="border-b align-top last:border-0">
-                    <td className="p-3 font-medium">{e.label}{e.players[0]?.email && <span className="block text-xs font-normal text-muted-foreground">{e.players[0].email} {e.players[0].phone}</span>}</td>
+                    <td className="p-3 font-medium">{e.label}{e.players[0]?.email && <span className="block text-xs font-normal text-muted-foreground">{e.players[0].email}</span>}{e.reference_names && <span className="mt-1 block text-xs font-normal"><span className="text-muted-foreground">References:</span> {e.reference_names}</span>}</td>
                     <td className="p-3">{e.players.map((p) => (
-                      <span key={p.id} className="mb-1 block">{p.full_name}<span className="text-muted-foreground">{p.birth_date ? `, born ${p.birth_date}` : ""}{p.gender ? `, ${p.gender}` : ""}</span><IdCheck p={p} /></span>
+                      <span key={p.id} className="mb-1 block">{p.full_name}<span className="text-muted-foreground">{p.birth_date ? `, born ${p.birth_date}` : ""}{p.gender ? `, ${p.gender}` : ""}</span><PlayerDetails p={p} /><IdCheck p={p} /></span>
                     ))}</td>
                     <td className={`p-3 font-medium ${TONE[e.status] ?? ""}`}>{e.status}{e.reason && <span className="block text-xs font-normal text-muted-foreground">{e.reason}</span>}</td>
+                    {manage && (
+                      <td className="p-3">
+                        <span className={`block font-medium ${PAID_TONE[e.payment_status ?? "unpaid"] ?? ""}`}>{e.payment_status ?? "unpaid"}</span>
+                        {e.has_payment_proof && <Link href={`/staff/id-photo/${e.players[0]?.id}?kind=proof`} target="_blank" className="block text-xs text-asa-link underline">Proof of payment</Link>}
+                        {e.payment_note && <span className="block text-xs text-muted-foreground">{e.payment_note}</span>}
+                        <ActionForm action={setPayment} className="mt-1 flex gap-1"><input type="hidden" name="entry" value={e.id} />
+                          <select name="payment" defaultValue={e.payment_status ?? "unpaid"} aria-label={`Payment for ${e.label}`} className="h-8 rounded border bg-background px-1 text-xs">
+                            <option value="unpaid">Unpaid</option><option value="paid">Paid</option><option value="waived">Waived</option>
+                          </select>
+                          <Button size="sm" variant="outline" type="submit">Save</Button></ActionForm>
+                      </td>
+                    )}
                     <td className="p-3">
                       {manage && c.draw_status === "none" && e.status !== "rejected" && e.status !== "withdrawn" ? (
                         <ActionForm action={setSeed} className="flex gap-1"><input type="hidden" name="entry" value={e.id} /><input type="hidden" name="version" value={e.version} />

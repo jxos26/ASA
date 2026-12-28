@@ -102,6 +102,10 @@ export async function setSeed(_p: ActionState, f: FormData): Promise<ActionState
   return done(await call("set_seed", { p_entry: text(f, "entry"), p_seed: int(f, "seed"), p_version: int(f, "version") }), "Seed saved.");
 }
 
+export async function setPayment(_p: ActionState, f: FormData): Promise<ActionState> {
+  return done(await call("set_payment", { p_entry: text(f, "entry"), p_status: text(f, "payment") }), "Payment saved.");
+}
+
 export async function checkIn(_p: ActionState, f: FormData): Promise<ActionState> {
   return done(await call("check_in", { p_entry: text(f, "entry"), p_arrived: text(f, "arrived") === "1" }), "Updated.");
 }

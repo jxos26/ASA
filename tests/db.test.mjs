@@ -361,6 +361,28 @@ section('ID photos are kept only until their date');
   ok((await sys(`select count(*)::int n from storage.buckets where id = 'id-photos' and not public`))[0].n === 1, 'the photo bucket is private');
 }
 
+section('registration details: address, Facebook, player photo, references and proof of payment');
+{
+  const C = await cat({ name: 'Details test', discipline: 'doubles' });
+  const who = (n, extra) => ({ ...pl(n), address: 'Iligan City', facebook: 'fb.com/' + n.split(' ')[0].toLowerCase(), photo_path: 'abc/' + n[0] + '.jpg', photo_delete_after: '2020-01-01', ...extra });
+  const [r] = await rows(ORG, 'asa.add_entry', C, who('Dan One'), who('Eve Two', { gender: 'male' }), { reference_names: 'Coach Jun', payment_proof_path: 'abc/receipt.pdf', payment_note: 'Bundle of 3' });
+  ok(r?.entry_status === 'pending', 'an entry with all the new details is saved');
+  const [l] = await rows(ORG, 'asa.list_entries', C);
+  ok(l.reference_names === 'Coach Jun' && l.payment_note === 'Bundle of 3' && l.has_payment_proof === true, 'organizers see the references, payment note and that a proof was sent', l);
+  ok(l.players[0].address === 'Iligan City' && l.players[0].facebook === 'fb.com/dan' && l.players[1].photo_path === 'abc/E.jpg', 'and each player\'s address, Facebook and photo', l.players);
+  ok(!('payment_proof_path' in l), 'the proof file path itself stays on the server');
+  const due = await rows('service', 'asa.photos_to_delete');
+  ok(due.length === 3 && due.some(d => d.path === 'abc/receipt.pdf'), 'player photos and the proof of payment are deleted after the event too', due);
+  await as('service', 'select asa.forget_photos($1::uuid[])', ['{' + [...new Set(due.map(d => d.player_id))].join(',') + '}']);
+  ok((await rows('service', 'asa.photos_to_delete')).length === 0, 'and forgotten once the files are gone');
+  ok((await rows(ORG, 'asa.add_entry', C, pl('Fay Three'), pl('Gus Four'))).length === 1, 'staff can still add an entry by hand without the details');
+  await call(ORG, 'asa.set_payment', r.entry_id, 'paid');
+  ok((await sys('select payment_status from asa.entries where id = $1', [r.entry_id]))[0].payment_status === 'paid', 'an organizer marks an entry paid');
+  await refused(async () => call(ORG2, 'asa.set_payment', r.entry_id, 'waived'), 'PT403', 'another organizer cannot change payments');
+  await refused(async () => call(null, 'asa.set_payment', r.entry_id, 'paid'), /permission denied/, 'the public cannot mark itself paid');
+  await refused(async () => call(ORG, 'asa.set_payment', r.entry_id, 'free'), /paid, unpaid or waived/, 'only paid, unpaid or waived');
+}
+
 section('Open Play');
 {
   await refused(async () => call(null, 'asa.op_create_session', 'Friday', 1, 4), /permission denied/, 'the public cannot start a session');

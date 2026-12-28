@@ -4,9 +4,9 @@ import { PageHead } from "@/components/brand";
 export const metadata: Metadata = { title: "Privacy" };
 
 const ITEMS = [
-  ["What we keep", "For each registration: the players' names, dates of birth, gender, club, and an email or phone number to reach you. If a tournament asks for an ID photo, the photo and the age read from it."],
-  ["Who sees it", "The public sees only the names in a draw, the schedule and the scores. Dates of birth, contact details and ID photos are seen only by the organizers of that tournament."],
-  ["ID photos", "Kept in private storage and opened only through short-lived links for the organizers. Each photo is deleted on the date the tournament sets, at most 30 days after the event."],
+  ["What we keep", "For each registration: the players' names, dates of birth, gender, address, Facebook account, contact number and club, an email to reach you, the reference names you give, and a proof of payment if you send one. If a tournament asks for photos: a photo of each player and of their birth certificate or ID, and the birth date read from it."],
+  ["Who sees it", "The public sees only the names in a draw, the schedule and the scores. Dates of birth, addresses, contact details, photos and proofs of payment are seen only by the organizers of that tournament."],
+  ["Photos and proofs of payment", "Kept in private storage and opened only through short-lived links for the organizers. Each file is deleted on the date the tournament sets, at most 30 days after the event."],
   ["Staff accounts", "Coaches, organizers and umpires sign in with an email and password. Players never need an account."],
   ["Questions or removal", "Ask any ASA organizer, and we will show or delete what we keep about you."],
 ];

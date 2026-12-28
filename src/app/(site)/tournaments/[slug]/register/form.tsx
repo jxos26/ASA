@@ -7,48 +7,66 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import { register, type RegisterState } from "./actions";
 
 type Cat = { id: string; name: string; discipline: "singles" | "doubles"; facts: string; full: boolean };
 declare global { interface Window { turnstile?: { reset: () => void } } }
 
-/** Shrinks a phone photo to at most 1600 px (JPEG) before upload, so two photos fit in one request. */
+/** Shrinks a phone photo to at most 1400 px (JPEG) before upload, so up to five pictures fit in one request. */
 async function shrink(input: HTMLInputElement) {
   const file = input.files?.[0];
-  if (!file || !file.type.startsWith("image/") || file.size < 900_000) return;
+  if (!file || !file.type.startsWith("image/") || file.size < 400_000) return;
   const img = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const scale = Math.min(1, 1400 / Math.max(img.width, img.height));
   const canvas = Object.assign(document.createElement("canvas"), { width: Math.round(img.width * scale), height: Math.round(img.height * scale) });
   canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
-  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.85));
+  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.82));
   if (!blob) return;
   const dt = new DataTransfer();
   dt.items.add(new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }));
   input.files = dt.files;
 }
 
-function PlayerFields({ n, title, photo }: { n: 1 | 2; title: string; photo: boolean }) {
+const field = "grid gap-1.5";
+const box = "grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2";
+
+function FileField({ id, label, hint, accept = "image/jpeg,image/png,image/webp", required = true }: { id: string; label: string; hint?: string; accept?: string; required?: boolean }) {
   return (
-    <fieldset className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2">
+    <div className={field}>
+      <Label htmlFor={id}>{label}</Label>
+      <Input id={id} name={id} type="file" accept={accept} required={required} onChange={(e) => void shrink(e.currentTarget)} className="h-11 pt-2" />
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
+function PlayerFields({ n, title, photo }: { n: 1 | 2; title: string; photo: boolean }) {
+  const id = (k: string) => `p${n}_${k}`;
+  return (
+    <fieldset className={box}>
       <legend className="px-1 font-semibold">{title}</legend>
-      <div className="grid gap-1.5 sm:col-span-2"><Label htmlFor={`p${n}_name`}>Full name</Label><Input id={`p${n}_name`} name={`p${n}_name`} required autoComplete={n === 1 ? "name" : "off"} className="h-11" /></div>
-      <div className="grid gap-1.5"><Label htmlFor={`p${n}_birth`}>Date of birth</Label><Input id={`p${n}_birth`} name={`p${n}_birth`} type="date" required className="h-11" /></div>
-      <div className="grid gap-1.5"><Label htmlFor={`p${n}_gender`}>Gender</Label>
-        <NativeSelect id={`p${n}_gender`} name={`p${n}_gender`} required defaultValue="" className="w-full [&_select]:h-11">
+      <div className={`${field} sm:col-span-2`}><Label htmlFor={id("name")}>Full name</Label><Input id={id("name")} name={id("name")} required autoComplete={n === 1 ? "name" : "off"} className="h-11" /></div>
+      <div className={field}><Label htmlFor={id("birth")}>Date of birth</Label><Input id={id("birth")} name={id("birth")} type="date" required className="h-11" /></div>
+      <div className={field}><Label htmlFor={id("gender")}>Gender</Label>
+        <NativeSelect id={id("gender")} name={id("gender")} required defaultValue="" className="w-full [&_select]:h-11">
           <NativeSelectOption value="" disabled>Choose</NativeSelectOption><NativeSelectOption value="male">Male</NativeSelectOption><NativeSelectOption value="female">Female</NativeSelectOption>
         </NativeSelect></div>
+      <div className={`${field} sm:col-span-2`}><Label htmlFor={id("address")}>Address</Label><Input id={id("address")} name={id("address")} required placeholder="Barangay, city or town" autoComplete={n === 1 ? "street-address" : "off"} className="h-11" /></div>
+      <div className={field}><Label htmlFor={id("facebook")}>Facebook account</Label><Input id={id("facebook")} name={id("facebook")} required placeholder="Name or link" className="h-11" /></div>
+      <div className={field}><Label htmlFor={id("phone")}>Contact number</Label><Input id={id("phone")} name={id("phone")} type="tel" required autoComplete={n === 1 ? "tel" : "off"} className="h-11" /></div>
+      <div className={`${field} sm:col-span-2`}><Label htmlFor={id("club")}>Club or organization</Label><Input id={id("club")} name={id("club")} required placeholder="Write None if none" className="h-11" /></div>
       {photo && (
-        <div className="grid gap-1.5 sm:col-span-2">
-          <Label htmlFor={`p${n}_photo`}>Photo of an ID showing the date of birth</Label>
-          <Input id={`p${n}_photo`} name={`p${n}_photo`} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required
-            onChange={(e) => void shrink(e.currentTarget)} className="h-11 pt-2" />
-        </div>
+        <>
+          <FileField id={id("face")} label="Photo of the player" hint="A clear picture of the face." />
+          <FileField id={id("photo")} label="Birth certificate or ID" hint="A picture showing the date of birth." />
+        </>
       )}
     </fieldset>
   );
 }
 
-export function RegisterForm({ categories, photo, siteKey }: { categories: Cat[]; photo: boolean; siteKey?: string }) {
+export function RegisterForm({ categories, photo, siteKey, fee }: { categories: Cat[]; photo: boolean; siteKey?: string; fee?: string }) {
   const [state, action, pending] = useActionState<RegisterState, FormData>(register, {});
   const [catId, setCatId] = useState(categories.length === 1 ? categories[0].id : "");
   const cat = categories.find((c) => c.id === catId);
@@ -57,26 +75,45 @@ export function RegisterForm({ categories, photo, siteKey }: { categories: Cat[]
   if (state.done) return <p role="status" className="rounded-lg border border-asa-green bg-asa-green/10 p-5 text-lg">{state.ok}</p>;
   return (
     <form action={action} className="grid gap-5">
-      <div className="grid gap-1.5">
+      <div className={field}>
         <Label htmlFor="category">Category</Label>
         <NativeSelect id="category" name="category" required value={catId} onChange={(e) => setCatId(e.target.value)} className="w-full [&_select]:h-11">
           <NativeSelectOption value="" disabled>Choose a category</NativeSelectOption>
           {categories.map((c) => <NativeSelectOption key={c.id} value={c.id}>{c.name}: {c.facts}{c.full ? " (full: waiting list)" : ""}</NativeSelectOption>)}
         </NativeSelect>
+        <p className="text-xs text-muted-foreground">Playing more than one category? Register once for each.</p>
       </div>
       {cat && (
         <>
           <PlayerFields n={1} title={cat.discipline === "doubles" ? "Player 1" : "Player"} photo={photo} />
-          {cat.discipline === "doubles" && <PlayerFields n={2} title="Partner" photo={photo} />}
-          <fieldset className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2">
-            <legend className="px-1 font-semibold">How to reach you</legend>
-            <div className="grid gap-1.5"><Label htmlFor="email">Email</Label><Input id="email" name="email" type="email" required autoComplete="email" className="h-11" /></div>
-            <div className="grid gap-1.5"><Label htmlFor="phone">Mobile number (optional)</Label><Input id="phone" name="phone" type="tel" autoComplete="tel" className="h-11" /></div>
-            <div className="grid gap-1.5 sm:col-span-2"><Label htmlFor="club">Club or school (optional)</Label><Input id="club" name="club" className="h-11" /></div>
+          {cat.discipline === "doubles" && <PlayerFields n={2} title="Player 2" photo={photo} />}
+
+          <fieldset className={box}>
+            <legend className="px-1 font-semibold">Validation and contact</legend>
+            <div className={`${field} sm:col-span-2`}>
+              <Label htmlFor="reference_names">Reference names for validation</Label>
+              <Textarea id="reference_names" name="reference_names" required rows={2} placeholder="Coaches or players who know your level" />
+            </div>
+            <div className={`${field} sm:col-span-2`}>
+              <Label htmlFor="email">Email for the confirmation</Label>
+              <Input id="email" name="email" type="email" required autoComplete="email" className="h-11" />
+            </div>
           </fieldset>
+
+          <fieldset className={box}>
+            <legend className="px-1 font-semibold">Payment</legend>
+            {fee && <p className="text-sm sm:col-span-2">Registration fee: {fee}.</p>}
+            <FileField id="proof" label="Proof of payment (optional now)" accept="image/jpeg,image/png,image/webp,application/pdf" required={false}
+              hint="A screenshot or PDF of the receipt. If you pay later, send it to the ASA Facebook page." />
+            <div className={field}>
+              <Label htmlFor="payment_note">Payment note (optional)</Label>
+              <Input id="payment_note" name="payment_note" maxLength={300} placeholder="e.g. Bundle with my other 2 entries" className="h-11" />
+            </div>
+          </fieldset>
+
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" name="consent" required className="mt-1 size-4" />
-            <span>I agree that ASA keeps these details to run the tournament, as described in the <Link href="/privacy" className="text-asa-link underline">privacy notice</Link>{photo ? ", and deletes the ID photos after the event" : ""}.</span>
+            <span>I agree that ASA keeps these details to run the tournament, as described in the <Link href="/privacy" className="text-asa-link underline">privacy notice</Link>, and deletes the photos and proof of payment after the event.</span>
           </label>
           {siteKey && (<><Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer /><div className="cf-turnstile" data-sitekey={siteKey} /></>)}
           {state.error && <p role="alert" className="text-destructive">{state.error}</p>}

@@ -9,24 +9,31 @@ import { adminClient } from "@/lib/supabase/admin";
 import { isHuman } from "@/lib/turnstile";
 
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+type PhotoType = (typeof PHOTO_TYPES)[number];
+const PROOF_TYPES = [...PHOTO_TYPES, "application/pdf"];
 const Player = z.object({
-  full_name: z.string().trim().min(2, "Enter each player's full name.").max(80),
-  birth_date: z.iso.date("Enter each player's date of birth."),
-  gender: z.enum(["male", "female"], "Choose male or female for each player."),
+  full_name: z.string().trim().min(2, "Enter the full name.").max(80),
+  birth_date: z.iso.date("Enter the date of birth."),
+  gender: z.enum(["male", "female"], "Choose male or female."),
+  address: z.string().trim().min(3, "Enter the address (town or city at least).").max(300),
+  facebook: z.string().trim().min(3, "Enter the Facebook account (name or link).").max(200),
+  phone: z.string().trim().min(7, "Enter a contact number.").max(40),
+  club: z.string().trim().min(2, "Enter the club or organization (write None if none).").max(120),
 });
 const Form = z.object({
   category: z.uuid("Choose a category."),
   email: z.email("Enter an email address so we can confirm your registration."),
-  phone: z.string().trim().max(40),
-  club: z.string().trim().max(120),
+  reference_names: z.string().trim().min(3, "Add reference names for validation (people or coaches who know the players).").max(500),
+  payment_note: z.string().trim().max(300),
   consent: z.literal("on", "Please agree to how we use your details."),
 });
 
 export type RegisterState = ActionState & { done?: boolean };
 
 /**
- * Public registration. Runs on the server: checks the anti-bot token, stores ID photos privately and reads them,
- * then registers through asa.register_entry (which checks eligibility, capacity and the registration window again).
+ * Public registration. Runs on the server: checks the anti-bot token, stores the photos and proof of payment privately
+ * (the ID photo is also read for the organizer), then registers through asa.register_entry, which checks eligibility,
+ * capacity and the registration window again.
  */
 export async function register(_prev: RegisterState, form: FormData): Promise<RegisterState> {
   const f = Form.safeParse(Object.fromEntries(form));
@@ -45,48 +52,72 @@ export async function register(_prev: RegisterState, form: FormData): Promise<Re
   const count = cat.discipline === "doubles" ? 2 : 1;
   const players = [];
   for (let i = 1; i <= count; i++) {
-    const p = Player.safeParse({ full_name: form.get(`p${i}_name`), birth_date: form.get(`p${i}_birth`), gender: form.get(`p${i}_gender`) });
-    if (!p.success) return { error: `${i === 1 ? "Player" : "Partner"}: ${p.error.issues[0].message}` };
+    const p = Player.safeParse(Object.fromEntries(["name", "birth", "gender", "address", "facebook", "phone", "club"].map((k) =>
+      [{ name: "full_name", birth: "birth_date" }[k] ?? k, form.get(`p${i}_${k}`)])));
+    if (!p.success) return { error: `${count === 1 ? "Player" : `Player ${i}`}: ${p.error.issues[0].message}` };
     players.push(p.data);
   }
 
-  // ID photos: stored privately, read by Claude for the organizer, deleted after the event
+  // files are private and deleted a few days after the event (the daily clean-up)
+  const last = t.ends_on ?? t.starts_on ?? new Date().toISOString().slice(0, 10);
+  const deleteAfter = new Date(Date.parse(last + "T00:00:00Z") + t.photo_keep_days * 86400000).toISOString().slice(0, 10);
   const uploaded: string[] = [];
+  const save = async (file: File) => {
+    const ext = file.type === "application/pdf" ? "pdf" : file.type.split("/")[1];
+    const path = `${t.id}/${crypto.randomUUID()}.${ext}`;
+    const { error } = await db.storage.from("id-photos").upload(path, Buffer.from(await file.arrayBuffer()), { contentType: file.type });
+    if (error) throw new Error("A file could not be saved. Please try again.");
+    uploaded.push(path);
+    return path;
+  };
+  const picked = (name: string) => { const v = form.get(name); return v instanceof File && v.size > 0 ? v : null; };
+
   const extra: Record<string, unknown>[] = [{}, {}];
-  if (t.require_id_photo) {
-    const last = t.ends_on ?? t.starts_on ?? new Date().toISOString().slice(0, 10);
-    const deleteAfter = new Date(Date.parse(last + "T00:00:00Z") + t.photo_keep_days * 86400000).toISOString().slice(0, 10);
-    for (let i = 0; i < count; i++) {
-      const file = form.get(`p${i + 1}_photo`);
-      if (!(file instanceof File) || file.size === 0) return { error: `Add a photo of ${players[i].full_name}'s ID.` };
-      if (!PHOTO_TYPES.includes(file.type as (typeof PHOTO_TYPES)[number]) || file.size > 3_000_000) return { error: "ID photos must be JPG, PNG or WebP pictures under 3 MB." };
-      const bytes = Buffer.from(await file.arrayBuffer());
-      const path = `${t.id}/${crypto.randomUUID()}.${file.type.split("/")[1]}`;
-      const { error } = await db.storage.from("id-photos").upload(path, bytes, { contentType: file.type });
-      if (error) { await cleanup(uploaded); return { error: "The photo could not be saved. Please try again." }; }
-      uploaded.push(path);
-      extra[i] = { id_photo_path: path, photo_delete_after: deleteAfter,
-        id_check: await readIdPhoto(bytes, file.type as (typeof PHOTO_TYPES)[number], players[i].birth_date) };
+  let proofPath: string | null = null;
+  try {
+    if (t.require_id_photo) {
+      for (let i = 0; i < count; i++) {
+        const who = players[i].full_name;
+        const id = picked(`p${i + 1}_photo`), face = picked(`p${i + 1}_face`);
+        if (!face) return fail(uploaded, `Add a photo of ${who}.`);
+        if (!id) return fail(uploaded, `Add a photo of ${who}'s birth certificate or ID.`);
+        for (const file of [face, id]) {
+          if (!PHOTO_TYPES.includes(file.type as PhotoType) || file.size > 3_000_000) return fail(uploaded, "Photos must be JPG, PNG or WebP pictures under 3 MB.");
+        }
+        const bytes = Buffer.from(await id.arrayBuffer());
+        extra[i] = { photo_path: await save(face), id_photo_path: await save(id), photo_delete_after: deleteAfter,
+          id_check: await readIdPhoto(bytes, id.type as PhotoType, players[i].birth_date) };
+      }
     }
+    const proof = picked("proof");
+    if (proof) {
+      if (!PROOF_TYPES.includes(proof.type) || proof.size > 3_000_000) return fail(uploaded, "The proof of payment must be a picture or a PDF under 3 MB.");
+      proofPath = await save(proof);
+      extra[0] = { photo_delete_after: deleteAfter, ...extra[0] };
+    }
+  } catch (e) {
+    return fail(uploaded, (e as Error).message);
   }
 
-  const contact = { email: f.data.email, phone: f.data.phone, club: f.data.club };
   const { data, error } = await db.schema("asa").rpc("register_entry", {
     p_category: f.data.category,
-    p_player1: { ...players[0], ...contact, ...extra[0] },
-    p_player2: count === 2 ? { ...players[1], club: f.data.club, ...extra[1] } : null,
+    p_player1: { ...players[0], email: f.data.email, ...extra[0] },
+    p_player2: count === 2 ? { ...players[1], ...extra[1] } : null,
+    p_entry: { reference_names: f.data.reference_names, payment_note: f.data.payment_note, payment_proof_path: proofPath },
   });
-  if (error) { await cleanup(uploaded); return { error: error.message }; }
+  if (error) return fail(uploaded, error.message);
 
   const status = (data as { entry_status: string }[])[0]?.entry_status;
   const names = players.map((p) => p.full_name).join(" / ");
   const msg = status === "waitlisted"
     ? `The category is full, so ${names} is on the waiting list. We will email you if a place opens.`
-    : `${names} is registered and waiting for the organizer's approval. We will email you when it is decided.`;
+    : `${names} is registered and waiting for the organizer's approval${proofPath ? "" : ". Remember to send your proof of payment"}. We will email you when it is decided.`;
   await sendEmail(f.data.email, `${t.name}: registration received`, `Hello,\n\n${msg}\n\nArimao Sports Academy`);
   return { ok: msg, done: true };
 }
 
-async function cleanup(paths: string[]) {
+/** Removes files saved for a registration that did not go through, and returns the error to show. */
+async function fail(paths: string[], error: string): Promise<RegisterState> {
   if (paths.length) await adminClient().storage.from("id-photos").remove(paths);
+  return { error };
 }
