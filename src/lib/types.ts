@@ -6,7 +6,7 @@ export type TournamentStatus = "draft" | "upcoming" | "registration_open" | "reg
 export type Tournament = {
   id: string; slug: string; name: string; description: string; venue: string;
   starts_on: string | null; ends_on: string | null; reg_opens_at: string | null; reg_closes_at: string | null;
-  status: TournamentStatus; rules: Rules; poster_path: string | null; fee_note: string; start_time: string | null; match_minutes: number; is_public: boolean; require_id_photo: boolean; photo_keep_days: number; version: number;
+  status: TournamentStatus; rules: Rules; poster_path: string | null; fee_note: string; payment_info: string; start_time: string | null; match_minutes: number; is_public: boolean; require_id_photo: boolean; photo_keep_days: number; version: number;
 };
 
 export type Category = {

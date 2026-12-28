@@ -29,7 +29,7 @@ async function Registration({ params }: { params: PageProps<"/tournaments/[slug]
         {!open || !cats.length ? (
           <p className="text-lg">Registration for this tournament is not open. <Link href={`/tournaments/${t.slug}`} className="text-asa-link underline">Back to the tournament</Link></p>
         ) : (
-          <RegisterForm photo={t.require_id_photo} fee={t.fee_note || undefined} siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || undefined}
+          <RegisterForm photo={t.require_id_photo} fee={t.fee_note || undefined} payment={t.payment_info || undefined} siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || undefined}
             categories={cats.map((c) => ({ id: c.id, name: c.name, discipline: c.discipline, facts: categoryFacts(c), full: taken(c.id) >= c.capacity }))} />
         )}
       </div>

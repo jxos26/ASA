@@ -78,7 +78,7 @@ function PlayerFields({ n, title, photo }: { n: 1 | 2; title: string; photo: boo
   );
 }
 
-export function RegisterForm({ categories, photo, siteKey, fee }: { categories: Cat[]; photo: boolean; siteKey?: string; fee?: string }) {
+export function RegisterForm({ categories, photo, siteKey, fee, payment }: { categories: Cat[]; photo: boolean; siteKey?: string; fee?: string; payment?: string }) {
   const [state, action, pending] = useActionState<RegisterState, FormData>(register, {});
   const [catId, setCatId] = useState(categories.length === 1 ? categories[0].id : "");
   const cat = categories.find((c) => c.id === catId);
@@ -123,6 +123,7 @@ export function RegisterForm({ categories, photo, siteKey, fee }: { categories: 
           <fieldset className={box}>
             <legend className="px-1 font-semibold">Payment</legend>
             {fee && <p className="text-sm sm:col-span-2">Registration fee: {fee}.</p>}
+            {payment && <p className="rounded-md bg-muted p-3 text-sm whitespace-pre-line sm:col-span-2"><span className="block font-semibold">How to pay</span>{payment}</p>}
             <FileField id="proof" label="Proof of payment (optional now)" accept="image/jpeg,image/png,image/webp,application/pdf" required={false}
               hint="A screenshot or PDF of the receipt. If you pay later, send it to the ASA Facebook page." />
             <div className={field}>

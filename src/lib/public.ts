@@ -1,7 +1,7 @@
 import { asa } from "@/lib/asa";
 import type { Tournament } from "@/lib/types";
 
-export const TOURNAMENT_COLUMNS = "id, slug, name, description, venue, starts_on, ends_on, reg_opens_at, reg_closes_at, status, rules, match_minutes, is_public, require_id_photo, photo_keep_days, poster_path, fee_note, start_time, version";
+export const TOURNAMENT_COLUMNS = "id, slug, name, description, venue, starts_on, ends_on, reg_opens_at, reg_closes_at, status, rules, match_minutes, is_public, require_id_photo, photo_keep_days, poster_path, fee_note, payment_info, start_time, version";
 const COLUMNS = TOURNAMENT_COLUMNS;
 
 /** Tournaments the public may see (signed-in staff would also see drafts through row-level security, so filter here too). */

@@ -100,6 +100,8 @@ async function Manage({ params }: { params: PageProps<"/staff/tournaments/[id]">
               <Textarea id="desc" name="description" defaultValue={t.description} rows={4} /></div>
             <Field label="Venue" name="venue" defaultValue={t.venue} className="sm:col-span-2" />
             <Field label="Entry fee, short (shown on the cards)" name="fee_note" maxLength={200} defaultValue={t.fee_note} placeholder="₱950 first entry, ₱850 second" className="sm:col-span-2" />
+            <div className="grid gap-1.5 sm:col-span-2"><label htmlFor="payinfo" className="text-sm font-medium">How to pay (shown on the registration form and in the approval email)</label>
+              <Textarea id="payinfo" name="payment_info" maxLength={1000} defaultValue={t.payment_info} rows={3} placeholder={"GCash: 0917 000 0000 (Juan Dela Cruz)\nBDO: 0000 0000 0000 (Arimao Sports Academy)"} /></div>
             <Field label="First day" name="starts_on" type="date" defaultValue={t.starts_on ?? ""} />
             <Field label="Last day" name="ends_on" type="date" defaultValue={t.ends_on ?? ""} />
             <Field label="Play starts at (Manila time)" name="start_time" type="time" defaultValue={t.start_time?.slice(0, 5) ?? ""} />
