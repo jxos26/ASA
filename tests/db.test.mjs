@@ -104,6 +104,9 @@ await refused(async () => rows(null, 'asa.register_entry', MD, pl('Anon A'), pl(
 await refused(async () => rows(ORG, 'asa.register_entry', MD, pl('Org A'), pl('Org B')), /permission denied/, 'a signed-in account cannot call the public registration directly');
 await refused(async () => reg(MD, pl('Ana Cruz', 'female'), pl('Ben Lim')), /men only/, "a woman cannot enter men's doubles");
 await refused(async () => reg(MD, pl('Kid One', 'male', '2012-01-01'), pl('Ben Lim')), /ages 18 and up/, 'an under-18 player is refused');
+const U9 = await cat({ name: 'U9 Boys Singles', discipline: 'singles', gender: 'men', max_age: 9, capacity: 4 });
+await refused(async () => reg(U9, pl('Late Seventeen', 'male', '2017-12-31')), /under \(born 2018 or later\)/, 'ages go by birth year: born 2017 is out of U9 even though still 9 on the first day');
+ok((await reg(U9, pl('Early Eighteen', 'male', '2018-01-01')))[0]?.entry_status === 'pending', 'born 2018 enters U9 (turns 9 in 2027)');
 await refused(async () => reg(MD, pl('Solo Sam')), /add a partner/, 'doubles needs a partner');
 await refused(async () => reg(MD, pl('No Birthday', 'male', ''), pl('Ben Lim')), /date of birth/, 'an age limit needs a date of birth');
 await refused(async () => reg(XD, pl('Al Reyes'), pl('Bo Tan')), /one man and one woman/, 'mixed needs one man and one woman');

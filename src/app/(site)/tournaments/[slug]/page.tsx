@@ -19,7 +19,7 @@ const STAGE = { none: "Not drawn yet", draft: "Not drawn yet", published: "Drawn
 
 async function Tournament({ params }: { params: PageProps<"/tournaments/[slug]">["params"] }) {
   const { slug } = await params;
-  const t = await publicTournament(slug);
+  const t = await publicTournament(slug, { preview: true });
   if (!t) notFound();
   const { categories, labels } = await tournamentView(t);
   const open = t.status === "registration_open";
@@ -38,6 +38,9 @@ async function Tournament({ params }: { params: PageProps<"/tournaments/[slug]">
 
   return (
     <>
+      {(!t.is_public || t.status === "draft") && (
+        <p className="bg-asa-yellow px-4 py-2 text-center text-sm font-semibold text-asa-navy">Preview for staff: the public cannot see this tournament yet. Make it public and change its status in Staff.</p>
+      )}
       <section className="relative overflow-hidden bg-asa-navy text-white">
         <CourtFloor className="court-floor-low" />
         <div className="relative mx-auto grid w-full max-w-6xl gap-10 px-4 py-12 md:py-16 lg:grid-cols-[1.35fr_1fr] lg:items-center">

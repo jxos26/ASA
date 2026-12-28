@@ -18,8 +18,13 @@ export async function publicTournaments() {
   return { current, past };
 }
 
-/** One public tournament by its link name, or null. */
-export async function publicTournament(slug: string) {
-  const { data } = await (await asa()).from("tournaments").select(COLUMNS).eq("slug", slug).eq("is_public", true).neq("status", "draft").maybeSingle();
+/**
+ * One public tournament by its link name, or null. With preview, staff who run it also get it while it is hidden
+ * (row-level security still keeps hidden tournaments from everyone else).
+ */
+export async function publicTournament(slug: string, { preview = false } = {}) {
+  let q = (await asa()).from("tournaments").select(COLUMNS).eq("slug", slug);
+  if (!preview) q = q.eq("is_public", true).neq("status", "draft");
+  const { data } = await q.maybeSingle();
   return (data as Tournament | null) ?? null;
 }
