@@ -13,19 +13,30 @@ import { register, type RegisterState } from "./actions";
 type Cat = { id: string; name: string; discipline: "singles" | "doubles"; facts: string; full: boolean };
 declare global { interface Window { turnstile?: { reset: () => void } } }
 
-/** Shrinks a phone photo to at most 1400 px (JPEG) before upload, so up to five pictures fit in one request. */
+/** Shrinks a phone photo to at most 1200 px (JPEG, about 200 KB) before upload, so up to five pictures fit in one request. */
 async function shrink(input: HTMLInputElement) {
   const file = input.files?.[0];
-  if (!file || !file.type.startsWith("image/") || file.size < 400_000) return;
+  if (!file || !file.type.startsWith("image/") || file.size < 300_000) return;
   const img = await createImageBitmap(file);
-  const scale = Math.min(1, 1400 / Math.max(img.width, img.height));
+  const scale = Math.min(1, 1200 / Math.max(img.width, img.height));
   const canvas = Object.assign(document.createElement("canvas"), { width: Math.round(img.width * scale), height: Math.round(img.height * scale) });
   canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
-  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.82));
+  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.8));
   if (!blob) return;
   const dt = new DataTransfer();
   dt.items.add(new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }));
   input.files = dt.files;
+}
+
+// Vercel takes at most 4.5 MB per request; stop before that so the player gets a clear message, not an error page
+const MAX_TOTAL = 4_000_000;
+
+/** Blocks sending when the attached files together are too big. */
+function tooBig(e: React.FormEvent<HTMLFormElement>, say: (m: string) => void) {
+  const total = [...e.currentTarget.querySelectorAll<HTMLInputElement>("input[type=file]")].reduce((n, i) => n + (i.files?.[0]?.size ?? 0), 0);
+  if (total <= MAX_TOTAL) return say("");
+  e.preventDefault();
+  say(`The attached files add up to ${(total / 1e6).toFixed(1)} MB; the limit is 4 MB. Use smaller pictures, or a screenshot instead of a PDF for the receipt.`);
 }
 
 const field = "grid content-start gap-1.5";          // content-start: a field beside a taller one keeps its input right under its label
@@ -70,11 +81,12 @@ export function RegisterForm({ categories, photo, siteKey, fee }: { categories: 
   const [state, action, pending] = useActionState<RegisterState, FormData>(register, {});
   const [catId, setCatId] = useState(categories.length === 1 ? categories[0].id : "");
   const cat = categories.find((c) => c.id === catId);
+  const [sizeError, setSizeError] = useState("");
   useEffect(() => { if (state.error) window.turnstile?.reset(); }, [state]);   // a token works once
 
   if (state.done) return <p role="status" className="rounded-lg border border-asa-green bg-asa-green/10 p-5 text-lg">{state.ok}</p>;
   return (
-    <form action={action} className="grid gap-5">
+    <form action={action} onSubmit={(e) => tooBig(e, setSizeError)} className="grid gap-5">
       <div className={field}>
         <Label htmlFor="category">Category</Label>
         <NativeSelect id="category" name="category" required value={catId} onChange={(e) => setCatId(e.target.value)} className="w-full [&_select]:h-11">
@@ -116,7 +128,7 @@ export function RegisterForm({ categories, photo, siteKey, fee }: { categories: 
             <span>I agree that ASA keeps these details to run the tournament, as described in the <Link href="/privacy" className="text-asa-link underline">privacy notice</Link>, and deletes the photos and proof of payment after the event.</span>
           </label>
           {siteKey && (<><Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer /><div className="cf-turnstile" data-sitekey={siteKey} /></>)}
-          {state.error && <p role="alert" className="text-destructive">{state.error}</p>}
+          {(sizeError || state.error) && <p role="alert" className="text-destructive">{sizeError || state.error}</p>}
           <Button type="submit" disabled={pending} className="h-12 text-base">{pending ? "Sending…" : "Register"}</Button>
         </>
       )}

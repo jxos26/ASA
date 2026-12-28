@@ -35,7 +35,17 @@ export type RegisterState = ActionState & { done?: boolean };
  * (the ID photo is also read for the organizer), then registers through asa.register_entry, which checks eligibility,
  * capacity and the registration window again.
  */
-export async function register(_prev: RegisterState, form: FormData): Promise<RegisterState> {
+export async function register(prev: RegisterState, form: FormData): Promise<RegisterState> {
+  try {
+    return await attempt(prev, form);
+  } catch (e) {
+    // never a blank error page for a player: log the cause for the organizers (Vercel -> Logs) and say what to do
+    console.error("Registration failed", e);
+    return { error: "Something went wrong on our side and nothing was saved. Please try again in a minute, or message the ASA Facebook page." };
+  }
+}
+
+async function attempt(_prev: RegisterState, form: FormData): Promise<RegisterState> {
   const f = Form.safeParse(Object.fromEntries(form));
   if (!f.success) return { error: f.error.issues[0].message };
   const h = await headers();
