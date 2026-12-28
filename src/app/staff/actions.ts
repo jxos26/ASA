@@ -100,7 +100,7 @@ export async function decide(_p: ActionState, f: FormData): Promise<ActionState>
 /** The approval email (with how to pay, unless already paid) or the rejection email (with the reason). */
 async function decisionEmail(entry: string, status: "approved" | "rejected", label: string, reason: string) {
   const { data } = await (await asa()).from("entries")
-    .select("payment_status, category:categories(name, tournament:tournaments(name, slug, venue, starts_on, ends_on, fee_note, payment_info))").eq("id", entry).maybeSingle();
+    .select("payment_status, payment_proof_path, category:categories(name, tournament:tournaments(name, slug, venue, starts_on, ends_on, fee_note, payment_info))").eq("id", entry).maybeSingle();
   const c = data?.category as unknown as { name: string; tournament: { name: string; slug: string; venue: string; starts_on: string | null; ends_on: string | null; fee_note: string; payment_info: string } } | undefined;
   const t = c?.tournament;
   const where = t ? `${t.name} (${dateRange(t.starts_on, t.ends_on)}${t.venue ? `, ${t.venue}` : ""})` : "the tournament";
@@ -113,6 +113,7 @@ async function decisionEmail(entry: string, status: "approved" | "rejected", lab
   }
   const pay = data?.payment_status === "paid" || data?.payment_status === "waived"
     ? "Your payment is confirmed. Thank you!"
+    : data?.payment_proof_path ? "We received your proof of payment. We will confirm it once it is checked."
     : `Next step: payment\n${t?.fee_note ? `Registration fee: ${t.fee_note}.\n` : ""}${t?.payment_info ? `${t.payment_info}\n` : ""}After paying, send a screenshot of the receipt to the Arimao Sports Academy Facebook page with the player names and category. Your place is confirmed once the payment is checked.`;
   return `Hello,\n\nGood news: ${label} is approved for ${c?.name ?? "the category"} at ${where}.\n\n${pay}${page}\n\nSee you on court!${sign}`;
 }
