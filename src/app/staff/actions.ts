@@ -27,8 +27,17 @@ function games(v: string): number[][] | null {
 
 // ---------------------------------------------------------------- tournaments
 export async function createTournament(_p: ActionState, f: FormData): Promise<ActionState> {
-  const r = await call<string>("create_tournament", { p: { name: text(f, "name"), venue: text(f, "venue"), starts_on: opt(text(f, "starts_on")), ends_on: opt(text(f, "ends_on")) } });
+  const r = await call<string>("create_tournament", { p: {
+    name: text(f, "name"), venue: text(f, "venue"), starts_on: opt(text(f, "starts_on")), ends_on: opt(text(f, "ends_on")),
+    reg_closes_at: fromLocalInput(text(f, "reg_closes_at")),
+  } });
   if (r.error) return { error: r.error };
+  // the start time and fee line are set right after (a new tournament is at version 0)
+  const extra = { start_time: opt(text(f, "start_time")), fee_note: text(f, "fee_note") };
+  if (extra.start_time || extra.fee_note) {
+    const u = await call("update_tournament", { p_id: r.data, p_version: 0, p: extra });
+    if (u.error) return { error: `The tournament was created, but: ${u.error}` };
+  }
   redirect(`/staff/tournaments/${r.data}`);
 }
 
