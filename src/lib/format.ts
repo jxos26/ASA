@@ -54,3 +54,30 @@ export function localInput(ts: string | null) {
 
 /** A datetime-local value typed in the academy's time zone (UTC+8, no daylight saving) as an ISO time. */
 export const fromLocalInput = (v: string) => (v ? new Date(`${v}:00+08:00`).toISOString() : null);
+
+/** "Saturday, February 6, 2027" */
+export function longDay(d: string | null) {
+  if (!d) return "Date to be announced";
+  return new Intl.DateTimeFormat("en-PH", { dateStyle: "full", timeZone: "UTC" }).format(new Date(d + "T00:00:00Z"));
+}
+
+/** "8:00 AM" from a database time ("08:00:00"). */
+export function clock(t: string | null) {
+  if (!t) return "";
+  const [h, m] = t.split(":").map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
+
+/** When play starts, in Manila time (8 AM when no time is set), for the countdown. */
+export const startsAt = (t: { starts_on: string | null; start_time: string | null }) =>
+  t.starts_on ? new Date(`${t.starts_on}T${(t.start_time ?? "08:00").slice(0, 5)}:00+08:00`).toISOString() : null;
+
+/** The public address of a tournament poster in Supabase Storage. */
+export const posterUrl = (path: string | null) =>
+  path ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/posters/${path}` : null;
+
+/** "Jan 16, 2027, 11:59 PM" in the academy's time zone. */
+export function moment(ts: string | null) {
+  if (!ts) return "";
+  return new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: SITE_TZ }).format(new Date(ts));
+}

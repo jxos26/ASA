@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { call, int, text, type ActionState } from "@/lib/asa";
 import { sendEmail } from "@/lib/email";
 import { fromLocalInput } from "@/lib/format";
+import { adminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 // Every staff change. Each one calls a database function in supabase/migrations, which checks who is asking,
@@ -31,12 +32,34 @@ export async function createTournament(_p: ActionState, f: FormData): Promise<Ac
   redirect(`/staff/tournaments/${r.data}`);
 }
 
+const POSTER_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+
+/** Saves a new poster in the public "posters" bucket (only for someone who runs this tournament). Returns its path. */
+async function savePoster(id: string, file: File): Promise<{ path?: string; error?: string }> {
+  const ext = POSTER_TYPES[file.type];
+  if (!ext) return { error: "The poster must be a JPG, PNG or WebP picture." };
+  if (file.size > 3.5 * 1024 * 1024) return { error: "The poster is too big. Use a picture under 3.5 MB." };
+  const { data: mine } = await (await createClient()).schema("asa").rpc("can_manage", { t: id });
+  if (!mine) return { error: "Only an organizer of this tournament can change its poster." };
+  const path = `${id}/${Date.now()}.${ext}`;
+  const { error } = await adminClient().storage.from("posters").upload(path, await file.arrayBuffer(), { contentType: file.type });
+  return error ? { error: "The poster could not be saved. Please try again." } : { path };
+}
+
 export async function updateTournament(_p: ActionState, f: FormData): Promise<ActionState> {
+  const id = text(f, "id"), poster = f.get("poster");
+  let poster_path: string | null | undefined = f.get("remove_poster") === "on" ? null : undefined;
+  if (poster instanceof File && poster.size > 0) {
+    const r = await savePoster(id, poster);
+    if (r.error) return { error: r.error };
+    poster_path = r.path;
+  }
   return done(await call("update_tournament", {
-    p_id: text(f, "id"), p_version: int(f, "version"),
+    p_id: id, p_version: int(f, "version"),
     p: {
       name: text(f, "name"), description: text(f, "description"), venue: text(f, "venue"),
-      starts_on: opt(text(f, "starts_on")), ends_on: opt(text(f, "ends_on")),
+      starts_on: opt(text(f, "starts_on")), ends_on: opt(text(f, "ends_on")), start_time: opt(text(f, "start_time")),
+      fee_note: text(f, "fee_note"), ...(poster_path !== undefined && { poster_path }),
       reg_opens_at: fromLocalInput(text(f, "reg_opens_at")), reg_closes_at: fromLocalInput(text(f, "reg_closes_at")),
       match_minutes: int(f, "match_minutes") ?? 30, is_public: f.get("is_public") === "on",
       require_id_photo: f.get("require_id_photo") === "on", photo_keep_days: int(f, "photo_keep_days") ?? 30,

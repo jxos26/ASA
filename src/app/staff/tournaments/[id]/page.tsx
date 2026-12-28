@@ -8,7 +8,7 @@ import { CategoryForm } from "@/components/staff/category-form";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { asa } from "@/lib/asa";
-import { categoryFacts, FORMAT_LABEL, localInput, STATUS_LABEL } from "@/lib/format";
+import { categoryFacts, FORMAT_LABEL, localInput, posterUrl, STATUS_LABEL } from "@/lib/format";
 import { TOURNAMENT_COLUMNS } from "@/lib/public";
 import { requireStaff } from "@/lib/staff";
 import type { Category, Tournament, TournamentStatus } from "@/lib/types";
@@ -99,8 +99,20 @@ async function Manage({ params }: { params: PageProps<"/staff/tournaments/[id]">
             <div className="grid gap-1.5 sm:col-span-2"><label htmlFor="desc" className="text-sm font-medium">Description for players</label>
               <Textarea id="desc" name="description" defaultValue={t.description} rows={4} /></div>
             <Field label="Venue" name="venue" defaultValue={t.venue} className="sm:col-span-2" />
+            <Field label="Entry fee, short (shown on the cards)" name="fee_note" maxLength={200} defaultValue={t.fee_note} placeholder="₱950 first entry, ₱850 second" className="sm:col-span-2" />
             <Field label="First day" name="starts_on" type="date" defaultValue={t.starts_on ?? ""} />
             <Field label="Last day" name="ends_on" type="date" defaultValue={t.ends_on ?? ""} />
+            <Field label="Play starts at (Manila time)" name="start_time" type="time" defaultValue={t.start_time?.slice(0, 5) ?? ""} />
+            <div className="grid gap-1.5">
+              <label htmlFor="poster" className="text-sm font-medium">Poster (JPG, PNG or WebP, under 3.5 MB)</label>
+              <input id="poster" name="poster" type="file" accept="image/jpeg,image/png,image/webp" className="text-sm file:mr-3 file:rounded-md file:border file:bg-muted file:px-3 file:py-1.5" />
+              {t.poster_path && (
+                <span className="flex flex-wrap gap-3 text-sm">
+                  <a href={posterUrl(t.poster_path)!} target="_blank" rel="noreferrer" className="text-asa-link underline">See the current poster</a>
+                  <label className="flex items-center gap-1.5"><input type="checkbox" name="remove_poster" className="size-4" /> Remove it</label>
+                </span>
+              )}
+            </div>
             <Field label="Registration opens (Manila time)" name="reg_opens_at" type="datetime-local" defaultValue={localInput(t.reg_opens_at)} />
             <Field label="Registration closes (Manila time)" name="reg_closes_at" type="datetime-local" defaultValue={localInput(t.reg_closes_at)} />
             <Field label="Minutes per match (for scheduling)" name="match_minutes" type="number" min={10} max={180} defaultValue={t.match_minutes} />

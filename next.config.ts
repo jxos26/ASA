@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // registration sends up to two ID photos, shrunk in the browser first (Vercel allows 4.5 MB per request)
   experimental: { serverActions: { bodySizeLimit: "4mb" } },
+  // tournament posters live in the public "posters" bucket of Supabase Storage
+  images: { remotePatterns: [{ protocol: "https", hostname: "*.supabase.co", pathname: "/storage/v1/object/public/posters/**" }] },
   turbopack: {
     root: here,
     rules: {

@@ -1,16 +1,21 @@
+import { Calendar, MapPin, Ticket } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { PageHead } from "@/components/brand";
+import { CourtFloor } from "@/components/brand";
 import { CategoryDraw } from "@/components/category-draw";
+import { Countdown } from "@/components/countdown";
 import { LiveRefresh } from "@/components/live-refresh";
 import { MatchLine } from "@/components/match-line";
-import { categoryFacts, dateRange, FORMAT_LABEL, STATUS_LABEL } from "@/lib/format";
+import { Poster, STATUS_TONE } from "@/components/tournament-card";
+import { categoryFacts, clock, dateRange, FORMAT_LABEL, longDay, moment, startsAt, STATUS_LABEL } from "@/lib/format";
 import { publicTournament } from "@/lib/public";
 import { tournamentView } from "@/lib/view";
 
 export const metadata: Metadata = { title: "Tournament" };
+
+const STAGE = { none: "Not drawn yet", draft: "Not drawn yet", published: "Drawn" } as const;
 
 async function Tournament({ params }: { params: PageProps<"/tournaments/[slug]">["params"] }) {
   const { slug } = await params;
@@ -18,28 +23,58 @@ async function Tournament({ params }: { params: PageProps<"/tournaments/[slug]">
   if (!t) notFound();
   const { categories, labels } = await tournamentView(t);
   const open = t.status === "registration_open";
+  const before = ["upcoming", "registration_open", "registration_closed"].includes(t.status);
+  const start = startsAt(t);
+  const drawn = categories.filter((v) => v.category.draw_status === "published");
   const all = categories.flatMap((v) => v.matches.map((m) => ({ m, v })));
   const live = all.filter(({ m }) => m.status === "in_progress");
   const next = all.filter(({ m }) => m.status === "ready" && m.scheduled_at).sort((a, b) => a.m.scheduled_at!.localeCompare(b.m.scheduled_at!)).slice(0, 12);
+  const approved = (v: (typeof categories)[number]) => v.entries.filter((e) => e.status === "approved");
+  const tiles = [
+    { icon: Calendar, label: "Date", value: t.ends_on && t.ends_on !== t.starts_on ? dateRange(t.starts_on, t.ends_on) : longDay(t.starts_on), sub: t.start_time ? `Play starts ${clock(t.start_time)}` : "" },
+    { icon: MapPin, label: "Venue", value: t.venue || "To be announced", sub: "" },
+    { icon: Ticket, label: "Entry fee", value: t.fee_note || "See the details below", sub: "" },
+  ];
 
   return (
     <>
-      <PageHead title={t.name} lede={`${dateRange(t.starts_on, t.ends_on)}${t.venue ? `, ${t.venue}` : ""}. ${STATUS_LABEL[t.status]}.`}>
-        <div className="mt-6 flex flex-wrap gap-3">
-          {open && <Link href={`/tournaments/${t.slug}/register`} className="rounded-md bg-asa-yellow px-5 py-3 font-semibold text-asa-navy hover:bg-asa-yellow/90">Register</Link>}
-          <Link href={`/tv/${t.slug}`} className="rounded-md border border-white/40 px-5 py-3 font-semibold text-white hover:bg-white/10">Live scoreboard</Link>
+      <section className="relative overflow-hidden bg-asa-navy text-white">
+        <CourtFloor className="court-floor-low" />
+        <div className="relative mx-auto grid w-full max-w-6xl gap-10 px-4 py-12 md:py-16 lg:grid-cols-[1.35fr_1fr] lg:items-center">
+          <div>
+            <span className={`inline-block rounded-full bg-white px-3 py-1 text-xs font-semibold ring-1 ${STATUS_TONE[t.status] ?? "text-asa-navy ring-white/20"}`}>{STATUS_LABEL[t.status]}</span>
+            <h1 className="mt-4 text-4xl leading-[0.95] font-extrabold tracking-tight [font-stretch:80%] md:text-6xl">{t.name}</h1>
+            <p className="mt-3 text-white/75">Hosted by Arimao Sports Academy</p>
+            <dl className="mt-8 grid gap-3 sm:grid-cols-3">
+              {tiles.map(({ icon: Icon, label, value, sub }) => (
+                <div key={label} className="rounded-lg bg-white/[0.07] p-4 ring-1 ring-white/15">
+                  <dt className="flex items-center gap-1.5 text-xs text-white/70"><Icon aria-hidden className="size-3.5 text-asa-yellow" />{label}</dt>
+                  <dd className="mt-1 leading-snug font-semibold">{value}</dd>
+                  {sub && <dd className="text-sm text-white/70">{sub}</dd>}
+                </div>
+              ))}
+            </dl>
+            <div className="mt-8 flex flex-wrap gap-3">
+              {open && <Link href={`/tournaments/${t.slug}/register`} className="rounded-md bg-asa-yellow px-5 py-3 font-semibold text-asa-navy hover:bg-asa-yellow/90">Register</Link>}
+              <a href={drawn.length ? "#draws" : "#categories"} className="rounded-md border border-white/40 px-5 py-3 font-semibold text-white hover:bg-white/10">{drawn.length ? "View draws" : "Categories"}</a>
+              <Link href={`/tv/${t.slug}`} className="rounded-md border border-white/40 px-5 py-3 font-semibold text-white hover:bg-white/10">Live scoreboard</Link>
+            </div>
+            {open && t.reg_closes_at && <p className="mt-4 text-sm text-white/75">Registration closes {moment(t.reg_closes_at)}.</p>}
+          </div>
+          <div className="space-y-4">
+            {t.poster_path && <Poster t={t} sizes="(min-width: 1024px) 40vw, 100vw" className="aspect-[4/5] rounded-xl ring-1 ring-white/20" />}
+            {before && start && (
+              <div className="rounded-xl bg-white/[0.07] p-5 ring-1 ring-white/15">
+                <p className="mb-3 text-sm font-semibold text-asa-yellow">Countdown to the first serve</p>
+                <Countdown to={start} />
+              </div>
+            )}
+          </div>
         </div>
-      </PageHead>
+      </section>
+
       <LiveRefresh categoryIds={categories.map((v) => v.category.id)} />
-      <div className="mx-auto w-full max-w-6xl space-y-12 px-4 py-10">
-        {t.description && <p className="max-w-3xl text-lg whitespace-pre-line">{t.description}</p>}
-
-        {categories.length > 1 && (
-          <nav aria-label="Categories" className="flex flex-wrap gap-2">
-            {categories.map((v) => <a key={v.category.id} href={`#c-${v.category.id}`} className="rounded-full border bg-card px-3 py-1 text-sm hover:border-asa-link">{v.category.name}</a>)}
-          </nav>
-        )}
-
+      <div className="mx-auto w-full max-w-6xl space-y-14 px-4 py-12">
         {(live.length > 0 || next.length > 0) && (
           <section aria-labelledby="today">
             <h2 id="today" className="mb-4 text-2xl font-extrabold [font-stretch:85%]">On court now and next</h2>
@@ -54,22 +89,75 @@ async function Tournament({ params }: { params: PageProps<"/tournaments/[slug]">
           </section>
         )}
 
-        {categories.map((v) => {
-          const c = v.category, approved = v.entries.filter((e) => e.status === "approved");
+        {drawn.length > 0 && (
+          <section id="draws" aria-labelledby="draws-h" className="scroll-mt-4">
+            <h2 id="draws-h" className="mb-4 text-2xl font-extrabold [font-stretch:85%]">Draws</h2>
+            <div className="overflow-x-auto rounded-lg border bg-card">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b bg-muted/60 text-xs text-muted-foreground">
+                  <tr><th className="px-4 py-2.5 font-semibold">Draw</th><th className="px-4 py-2.5 font-semibold">Size</th><th className="px-4 py-2.5 font-semibold">Type</th><th className="px-4 py-2.5 font-semibold">Stage</th></tr>
+                </thead>
+                <tbody className="divide-y">
+                  {categories.map((v) => (
+                    <tr key={v.category.id} className="hover:bg-accent/50">
+                      <td className="px-4 py-2.5"><a href={`#c-${v.category.id}`} className="font-medium text-asa-link hover:underline">{v.category.name}</a></td>
+                      <td className="px-4 py-2.5 tabular-nums">{approved(v).length}</td>
+                      <td className="px-4 py-2.5">{FORMAT_LABEL[v.category.format]}</td>
+                      <td className="px-4 py-2.5 text-muted-foreground">{v.podium.length ? "Finished" : STAGE[v.category.draw_status]}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
+        {before && categories.length > 0 && (
+          <section id="categories" aria-labelledby="cats-h" className="scroll-mt-4">
+            <h2 id="cats-h" className="text-2xl font-extrabold [font-stretch:85%]">Categories</h2>
+            <p className="mb-5 text-muted-foreground">{categories.length} categories{t.fee_note ? `. Entry fee: ${t.fee_note}` : ""}.</p>
+            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {categories.map((v) => {
+                const c = v.category, n = approved(v).length, full = n >= c.capacity;
+                return (
+                  <li key={c.id} className="flex flex-col gap-2 rounded-lg border border-t-4 border-t-asa-blue bg-card p-4">
+                    <h3 className="text-lg leading-tight font-extrabold [font-stretch:85%]">{c.name}</h3>
+                    <p className="text-sm text-muted-foreground">{categoryFacts(c)}. {FORMAT_LABEL[c.format]}.</p>
+                    {c.requirements && <p className="text-sm">{c.requirements}</p>}
+                    <div className="mt-auto pt-2">
+                      <div className="mb-1 flex justify-between text-xs"><span className="text-muted-foreground">Slots</span><span className={full ? "font-semibold text-destructive" : "font-semibold"}>{full ? "Full" : `${n} of ${c.capacity} taken`}</span></div>
+                      <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+                        <div className={`h-full rounded-full ${full ? "bg-asa-red" : "bg-asa-green"}`} style={{ width: `${Math.min(100, (n / c.capacity) * 100)}%` }} />
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+
+        {t.description && (
+          <section aria-labelledby="about-h" className="rounded-xl border bg-card p-6 md:p-8">
+            <h2 id="about-h" className="mb-3 text-2xl font-extrabold [font-stretch:85%]">About this tournament</h2>
+            <p className="max-w-3xl whitespace-pre-line">{t.description}</p>
+          </section>
+        )}
+
+        {categories.filter((v) => v.category.draw_status === "published" || approved(v).length > 0).map((v) => {
+          const c = v.category, ok = approved(v);
           return (
             <section key={c.id} id={`c-${c.id}`} aria-labelledby={`h-${c.id}`} className="scroll-mt-4">
               <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b pb-2">
                 <h2 id={`h-${c.id}`} className="text-2xl font-extrabold [font-stretch:85%]">{c.name}</h2>
-                <p className="text-sm text-muted-foreground">{categoryFacts(c)}. {FORMAT_LABEL[c.format]}. {approved.length} of {c.capacity} places taken.</p>
+                <p className="text-sm text-muted-foreground">{categoryFacts(c)}. {FORMAT_LABEL[c.format]}. {ok.length} of {c.capacity} places taken.</p>
               </div>
-              {c.requirements && <p className="mb-4 text-sm text-muted-foreground">{c.requirements}</p>}
-              {c.draw_status === "published" ? <CategoryDraw v={v} labels={labels} />
-                : approved.length > 0 ? (
-                  <div>
-                    <h3 className="mb-2 font-semibold">Registered</h3>
-                    <ul className="grid gap-1 text-sm sm:grid-cols-2 md:grid-cols-3">{approved.map((e) => <li key={e.id}>{e.label}</li>)}</ul>
-                  </div>
-                ) : <p className="text-muted-foreground">{open ? "Be the first to register." : "No registrations yet."}</p>}
+              {c.draw_status === "published" ? <CategoryDraw v={v} labels={labels} /> : (
+                <div>
+                  <h3 className="mb-2 font-semibold">Registered</h3>
+                  <ul className="grid gap-1 text-sm sm:grid-cols-2 md:grid-cols-3">{ok.map((e) => <li key={e.id}>{e.label}</li>)}</ul>
+                </div>
+              )}
             </section>
           );
         })}
