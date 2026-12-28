@@ -38,7 +38,7 @@ function Row({ m, cat, labels, last, big }: { m: Match; cat: string; labels: Rec
 
 async function Board({ params }: { params: PageProps<"/tv/[slug]">["params"] }) {
   const { slug } = await params;
-  const t = await publicTournament(slug);
+  const t = await publicTournament(slug, { preview: true });       // staff can open a hidden tournament's board (e.g. a practice copy)
   if (!t) notFound();
   const { categories, labels } = await tournamentView(t);
   const all = categories.flatMap((v) => v.matches.map((m) => ({ m, cat: v.category.name, last: v.lastRound })));
