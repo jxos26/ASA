@@ -6,7 +6,7 @@ export type TournamentStatus = "draft" | "upcoming" | "registration_open" | "reg
 export type Tournament = {
   id: string; slug: string; name: string; description: string; venue: string;
   starts_on: string | null; ends_on: string | null; reg_opens_at: string | null; reg_closes_at: string | null;
-  status: TournamentStatus; rules: Rules; poster_path: string | null; fee_note: string; payment_info: string; payment_qr_path: string | null; petition_closes_at: string | null; start_time: string | null; match_minutes: number; is_public: boolean; require_id_photo: boolean; photo_keep_days: number; version: number;
+  status: TournamentStatus; rules: Rules; poster_path: string | null; fee_note: string; payment_info: string; payment_qr_path: string | null; petition_closes_at: string | null; court_count: number; start_time: string | null; match_minutes: number; is_public: boolean; require_id_photo: boolean; photo_keep_days: number; version: number;
 };
 
 export type Category = {
@@ -24,8 +24,9 @@ export type Match = {
   entry1_id: string | null; entry2_id: string | null; next_match_id: string | null;
   status: "pending" | "ready" | "in_progress" | "finished" | "cancelled";
   outcome: "played" | "walkover" | "retired" | "disqualified" | null; winner_slot: 1 | 2 | null;
-  games: number[][]; court: string | null; scheduled_at: string | null; finished_at: string | null; umpire_id: string | null; version: number;
+  games: number[][]; court: string | null; scheduled_at: string | null; started_at: string | null; finished_at: string | null; umpire_id: string | null; version: number;
+  serve: import("@/lib/serve").Serve | null;
 };
 
 export const MATCH_COLUMNS =
-  "id, category_id, kind, group_no, round, position, entry1_id, entry2_id, next_match_id, status, outcome, winner_slot, games, court, scheduled_at, finished_at, umpire_id, version";
+  "id, category_id, kind, group_no, round, position, entry1_id, entry2_id, next_match_id, status, outcome, winner_slot, games, court, scheduled_at, started_at, finished_at, umpire_id, serve, version";

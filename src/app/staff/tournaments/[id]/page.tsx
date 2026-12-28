@@ -167,6 +167,7 @@ async function Manage({ params }: { params: PageProps<"/staff/tournaments/[id]">
             <Field label="Petitions close (Manila time)" name="petition_closes_at" type="datetime-local" defaultValue={localInput(t.petition_closes_at)} />
             <span aria-hidden className="hidden sm:block" />
             <Field label="Minutes per match (for scheduling)" name="match_minutes" type="number" min={10} max={180} defaultValue={t.match_minutes} />
+            <Field label="Number of courts (for the TV boards and Match Control)" name="court_count" type="number" min={1} max={40} defaultValue={t.court_count} />
             <Field label="Keep ID photos for (days after the event)" name="photo_keep_days" type="number" min={1} max={30} defaultValue={t.photo_keep_days} />
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="is_public" defaultChecked={t.is_public} className="size-4" /> Show on the public website</label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="require_id_photo" defaultChecked={t.require_id_photo} className="size-4" /> Ask each player for an ID photo</label>

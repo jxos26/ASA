@@ -19,6 +19,9 @@ export type UmpireMatch = {
   side1: string | null;
   side2: string | null;
   rules: Rules;
+  started_at: string | null;
+  serve: import("@/lib/serve").Serve | null;
+  discipline: "singles" | "doubles";
 };
 
 export function matchLabel(m: Pick<UmpireMatch, "kind" | "round" | "match_no" | "group_no">) {

@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --no-warnings tests/scoring.test.ts && node --no-warnings tests/db.test.mjs"
+    "test": "node --no-warnings tests/scoring.test.ts && node --no-warnings tests/serve.test.ts && node --no-warnings tests/db.test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.25.0",

@@ -75,7 +75,7 @@ export async function updateTournament(_p: ActionState, f: FormData): Promise<Ac
       ...(poster.path !== undefined && { poster_path: poster.path }), ...(qr.path !== undefined && { payment_qr_path: qr.path }),
       petition_closes_at: fromLocalInput(text(f, "petition_closes_at")),
       reg_opens_at: fromLocalInput(text(f, "reg_opens_at")), reg_closes_at: fromLocalInput(text(f, "reg_closes_at")),
-      match_minutes: int(f, "match_minutes") ?? 30, is_public: f.get("is_public") === "on",
+      match_minutes: int(f, "match_minutes") ?? 30, court_count: int(f, "court_count") ?? 10, is_public: f.get("is_public") === "on",
       require_id_photo: f.get("require_id_photo") === "on", photo_keep_days: int(f, "photo_keep_days") ?? 30,
     },
   }), "Saved.");
@@ -165,13 +165,24 @@ export async function swap(_p: ActionState, f: FormData): Promise<ActionState> {
 }
 
 // ---------------------------------------------------------------- match day
-export async function schedule(_p: ActionState, f: FormData): Promise<ActionState> {
-  return done(await call("schedule_match", { p_match: text(f, "match"), p_court: opt(text(f, "court")), p_at: fromLocalInput(text(f, "at")), p_version: int(f, "version") }), "Scheduled.");
+/** Match Control row: court, start time and umpire in one save (only what changed is sent, each with the match version). */
+export async function planMatch(_p: ActionState, f: FormData): Promise<ActionState> {
+  const match = text(f, "match");
+  let version = int(f, "version");
+  const court = opt(text(f, "court")), at = fromLocalInput(text(f, "at")), umpire = opt(text(f, "umpire"));
+  if (court !== opt(text(f, "was_court")) || at !== fromLocalInput(text(f, "was_at"))) {
+    const r = await call<number>("schedule_match", { p_match: match, p_court: court, p_at: at, p_version: version });
+    if (r.error) return { error: r.error };
+    version = r.data ?? version;
+  }
+  if (umpire !== opt(text(f, "was_umpire"))) {
+    const r = await call("assign_umpire", { p_match: match, p_user: umpire, p_version: version });
+    if (r.error) return { error: r.error };
+  }
+  refresh();
+  return { ok: "Saved." };
 }
 
-export async function assignUmpire(_p: ActionState, f: FormData): Promise<ActionState> {
-  return done(await call("assign_umpire", { p_match: text(f, "match"), p_user: opt(text(f, "umpire")), p_version: int(f, "version") }), "Umpire saved.");
-}
 
 export async function enterResult(_p: ActionState, f: FormData): Promise<ActionState> {
   const g = games(text(f, "games"));
