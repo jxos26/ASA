@@ -33,20 +33,23 @@ function PlayerDetails({ p }: { p: Player }) {
       {bits.join(" · ")}
       {p.facebook && <span className="block">Facebook: {/^https?:\/\//.test(p.facebook)
         ? <a href={p.facebook} target="_blank" rel="noreferrer" className="text-asa-link underline">{p.facebook.replace(/^https?:\/\/(www\.)?/, "")}</a> : p.facebook}</span>}
-      {p.photo_path && <Link href={`/staff/id-photo/${p.id}?kind=photo`} target="_blank" className="mr-2 text-asa-link underline">Player photo</Link>}
     </span>
   );
 }
 
 const TONE: Record<string, string> = { approved: "text-asa-ok", pending: "text-asa-warn", waitlisted: "text-asa-link", rejected: "text-destructive", withdrawn: "text-muted-foreground" };
 
+/** Links to the player's photo and ID photo on one line, with what the automatic check read from the ID (when it ran). */
 function IdCheck({ p }: { p: Player }) {
-  if (!p.id_photo_path) return null;
+  if (!p.id_photo_path && !p.photo_path) return null;
   const c = p.id_check;
+  const link = "text-asa-link underline underline-offset-2 hover:no-underline";
   return (
-    <span className="block text-xs">
-      <Link href={`/staff/id-photo/${p.id}`} target="_blank" className="text-asa-link underline">ID photo</Link>{" "}
-      {!c ? <span className="text-muted-foreground">(not checked)</span>
+    <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs">
+      {p.photo_path && <Link href={`/staff/id-photo/${p.id}?kind=photo`} target="_blank" className={link}>Player photo</Link>}
+      {p.photo_path && p.id_photo_path && <span aria-hidden className="text-muted-foreground">·</span>}
+      {p.id_photo_path && <Link href={`/staff/id-photo/${p.id}`} target="_blank" className={link}>ID photo</Link>}
+      {!c || !p.id_photo_path ? null
         : c.matches ? <span className="text-asa-ok">birth date matches</span>
         : c.birth_date ? <span className="text-destructive">ID says {c.birth_date}</span>
         : <span className="text-asa-warn">could not read the date{c.note ? `: ${c.note}` : ""}</span>}
@@ -110,14 +113,13 @@ async function CategoryAdmin({ params }: { params: PageProps<"/staff/tournaments
                     <td className={`p-3 font-medium ${TONE[e.status] ?? ""}`}>{e.status}{e.reason && <span className="block text-xs font-normal text-muted-foreground">{e.reason}</span>}</td>
                     {manage && (
                       <td className="p-3">
-                        <span className={`block font-medium ${PAID_TONE[e.payment_status ?? "unpaid"] ?? ""}`}>{e.payment_status ?? "unpaid"}</span>
-                        {e.has_payment_proof && <Link href={`/staff/id-photo/${e.players[0]?.id}?kind=proof`} target="_blank" className="block text-xs text-asa-link underline">Proof of payment</Link>}
-                        {e.payment_note && <span className="block text-xs text-muted-foreground">{e.payment_note}</span>}
-                        <ActionForm action={setPayment} className="mt-1 flex gap-1"><input type="hidden" name="entry" value={e.id} />
-                          <select name="payment" defaultValue={e.payment_status ?? "unpaid"} aria-label={`Payment for ${e.label}`} className="h-8 rounded border bg-background px-1 text-xs">
+                        <ActionForm action={setPayment} className="flex gap-1"><input type="hidden" name="entry" value={e.id} />
+                          <select name="payment" defaultValue={e.payment_status ?? "unpaid"} aria-label={`Payment for ${e.label}`} className={`h-8 rounded border bg-background px-1 text-xs font-semibold ${PAID_TONE[e.payment_status ?? "unpaid"] ?? ""}`}>
                             <option value="unpaid">Unpaid</option><option value="paid">Paid</option><option value="waived">Waived</option>
                           </select>
                           <Button size="sm" variant="outline" type="submit">Save</Button></ActionForm>
+                        {e.has_payment_proof && <Link href={`/staff/id-photo/${e.players[0]?.id}?kind=proof`} target="_blank" className="mt-1 block text-xs text-asa-link underline underline-offset-2">Proof of payment</Link>}
+                        {e.payment_note && <span className="mt-0.5 block text-xs text-muted-foreground">{e.payment_note}</span>}
                       </td>
                     )}
                     <td className="p-3">
