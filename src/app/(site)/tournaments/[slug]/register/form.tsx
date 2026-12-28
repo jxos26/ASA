@@ -28,7 +28,7 @@ async function shrink(input: HTMLInputElement) {
   input.files = dt.files;
 }
 
-const field = "grid gap-1.5";
+const field = "grid content-start gap-1.5";          // content-start: a field beside a taller one keeps its input right under its label
 const box = "grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2";
 
 function FileField({ id, label, hint, accept = "image/jpeg,image/png,image/webp", required = true }: { id: string; label: string; hint?: string; accept?: string; required?: boolean }) {
