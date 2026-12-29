@@ -405,6 +405,13 @@ section('registration details: address, Facebook, player photo, references and p
   await call(ORG, 'asa.update_tournament', T, { petition_closes_at: '2020-01-01T00:00:00Z' }, await tv());
   await refused(async () => call('service', 'asa.file_petition', r.entry_id, { name: 'Late Lee', contact: 'fb/lee', reason: 'Too late but trying anyway.' }), /deadline has passed/, 'no petitions after the deadline');
   await call(ORG, 'asa.update_tournament', T, { petition_closes_at: null }, await tv());
+  const P2 = await call('service', 'asa.file_petition', r.entry_id, { name: 'Pat Cruz', contact: 'fb.com/pat', reason: 'Here is a screenshot of the results.', photo_path: 'petitions/x.jpg' });
+  ok((await rows(ORG, 'asa.list_petitions', T)).find(x => x.id === P2)?.has_photo === true, 'a petition can carry a picture, and organizers see that it has one');
+  ok(!(await rows('service', 'asa.photos_to_delete')).some(d => d.path === 'petitions/x.jpg'), 'the picture is kept until some days after the event');
+  await sys("update asa.tournaments set starts_on = current_date - 60, ends_on = current_date - 60 where id = $1", [T]);
+  const gone = (await rows('service', 'asa.photos_to_delete')).find(d => d.path === 'petitions/x.jpg');
+  ok(gone && gone.player_id === null, 'then the daily clean-up deletes it (no player attached)', gone);
+  await sys("update asa.petitions set photo_path = null where id = $1", [P2]);
 }
 
 section('Open Play');

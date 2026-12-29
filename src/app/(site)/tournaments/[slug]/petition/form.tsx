@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { shrinkPhoto } from "@/lib/shrink-photo";
 import { filePetition, type PetitionState } from "./actions";
 
 type Group = { category: string; entries: { id: string; label: string }[] };
@@ -35,6 +36,11 @@ export function PetitionForm({ groups, entry, siteKey }: { groups: Group[]; entr
         <Label htmlFor="reason">Why do you believe they are above this level?</Label>
         <Textarea id="reason" name="reason" required minLength={10} maxLength={2000} rows={5}
           placeholder="For example: tournaments or leagues where they played a higher level, and when." />
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="photo">Picture as proof (optional)</Label>
+        <Input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => void shrinkPhoto(e.currentTarget)} className="h-11 pt-2" />
+        <p className="text-xs text-muted-foreground">For example a screenshot of results or a bracket from a higher level. Only the organizers see it.</p>
       </div>
       <fieldset className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2">
         <legend className="px-1 font-semibold">About you (seen only by the organizers)</legend>

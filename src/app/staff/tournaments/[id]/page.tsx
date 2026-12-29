@@ -23,7 +23,7 @@ const NEXT: Record<TournamentStatus, TournamentStatus[]> = {
   ongoing: ["completed", "cancelled"], completed: ["ongoing"], cancelled: ["draft"],
 };
 
-type Petition = { id: string; entry_label: string; category_name: string; petitioner_name: string; petitioner_contact: string; reason: string;
+type Petition = { has_photo: boolean; id: string; entry_label: string; category_name: string; petitioner_name: string; petitioner_contact: string; reason: string;
   status: "open" | "upheld" | "dismissed"; decision_note: string; created_at: string };
 const PETITION_TONE = { open: "text-asa-warn", upheld: "text-destructive", dismissed: "text-asa-ok" } as const;
 const PETITION_LABEL = { open: "Open", upheld: "Upheld: above the level", dismissed: "Dismissed" } as const;
@@ -119,6 +119,7 @@ async function Manage({ params }: { params: PageProps<"/staff/tournaments/[id]">
                     <span className={`text-sm font-semibold ${PETITION_TONE[p.status]}`}>{PETITION_LABEL[p.status]}</span>
                   </div>
                   <p className="mt-2 text-sm whitespace-pre-line">{p.reason}</p>
+                  {p.has_photo && <a href={`/staff/petition-photo/${p.id}`} target="_blank" rel="noreferrer" className="mt-1 inline-block text-sm font-medium underline">See the picture</a>}
                   <p className="mt-1 text-xs text-muted-foreground">Filed by {p.petitioner_name} ({p.petitioner_contact}), {moment(p.created_at)}</p>
                   {p.decision_note && <p className="mt-2 text-sm"><span className="font-medium">Decision note:</span> {p.decision_note}</p>}
                   <ActionForm action={decidePetition} className="mt-3 flex flex-wrap items-end gap-2">
