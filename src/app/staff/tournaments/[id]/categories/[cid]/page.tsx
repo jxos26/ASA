@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { decide, addEntry, checkIn, drawStep, setPayment, setSeed, swap } from "@/app/staff/actions";
+import { decide, addEntry, checkIn, deleteEntry, drawStep, setPayment, setSeed, swap } from "@/app/staff/actions";
 import { ActionForm } from "@/components/action-form";
 import { CategoryDraw } from "@/components/category-draw";
 import { Choice, Field } from "@/components/field";
@@ -67,7 +67,8 @@ function DecideFields({ e, t, c }: { e: Row; t: string; c: string }) {
 
 async function CategoryAdmin({ params }: { params: PageProps<"/staff/tournaments/[id]/categories/[cid]">["params"] }) {
   const { id, cid } = await params;
-  await requireStaff(`/staff/tournaments/${id}/categories/${cid}`);
+  const me = await requireStaff(`/staff/tournaments/${id}/categories/${cid}`);
+  const admin = me.status === "approved" && me.role === "admin";
   const db = await asa();
   const { data: tr } = await db.from("tournaments").select(TOURNAMENT_COLUMNS).eq("id", id).maybeSingle();
   if (!tr) notFound();
@@ -158,6 +159,12 @@ async function CategoryAdmin({ params }: { params: PageProps<"/staff/tournaments
                               <input name="reason" required placeholder="Reason (sent to the player)" aria-label="Reason" className="h-8 min-w-40 flex-1 rounded border px-2" />
                               <Button size="sm" variant="destructive" type="submit">Reject</Button>
                             </ActionForm></details>
+                        )}
+                        {admin && c.draw_status === "none" && (
+                          <ActionForm action={deleteEntry} className="mt-1" confirm={`Delete ${e.label} completely? Use this only for test registrations: the entry, its player details and uploaded files are removed for good, and no email is sent.`}>
+                            <input type="hidden" name="entry" value={e.id} />
+                            <button type="submit" className="text-xs text-destructive underline">Delete test entry</button>
+                          </ActionForm>
                         )}
                       </td>
                     )}

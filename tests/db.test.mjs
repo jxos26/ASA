@@ -412,6 +412,20 @@ section('registration details: address, Facebook, player photo, references and p
   const gone = (await rows('service', 'asa.photos_to_delete')).find(d => d.path === 'petitions/x.jpg');
   ok(gone && gone.player_id === null, 'then the daily clean-up deletes it (no player attached)', gone);
   await sys("update asa.petitions set photo_path = null where id = $1", [P2]);
+
+  section('the administrator deletes a test registration completely');
+  const DC = await cat({ name: 'Delete Test Singles', discipline: 'singles', gender: 'men', capacity: 8 });
+  const [d1] = await rows(ORG, 'asa.add_entry', DC, pl('Test Tess'));
+  await sys("update asa.players set photo_path = 'x/face.jpg', id_photo_path = 'x/id.jpg' where full_name = 'Test Tess'");
+  await call('service', 'asa.file_petition', d1.entry_id, { name: 'Pat Cruz', contact: 'fb/pat', reason: 'Testing the delete button too.', photo_path: 'petitions/d.jpg' });
+  await refused(async () => call(ORG, 'asa.delete_entry', d1.entry_id), 'PT403', 'an organizer cannot delete registrations');
+  await refused(async () => call(null, 'asa.delete_entry', d1.entry_id), /permission denied/, 'the public cannot delete registrations');
+  const files = await call(ADMIN, 'asa.delete_entry', d1.entry_id);
+  ok(['x/face.jpg', 'x/id.jpg', 'petitions/d.jpg'].every(f => files.includes(f)), 'the administrator deletes it and gets the files to remove', files);
+  ok((await sys('select count(*)::int n from asa.entries where id = $1', [d1.entry_id]))[0].n === 0, 'the registration is gone');
+  ok((await sys("select count(*)::int n from asa.players where full_name = 'Test Tess'"))[0].n === 0, 'and its player');
+  ok((await sys('select count(*)::int n from asa.petitions where entry_id = $1', [d1.entry_id]))[0].n === 0, 'and petitions against it');
+  await refused(async () => call(ADMIN, 'asa.delete_entry', (await sys('select entry1_id from asa.matches where entry1_id is not null limit 1'))[0].entry1_id), /in the draw/, 'an entry in a draw cannot be deleted (withdraw it instead)');
 }
 
 section('Open Play');

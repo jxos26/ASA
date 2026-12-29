@@ -143,6 +143,15 @@ export async function decidePetition(_p: ActionState, f: FormData): Promise<Acti
   return done(await call("decide_petition", { p_petition: text(f, "petition"), p_status: text(f, "status"), p_note: text(f, "note") }), "Petition saved.");
 }
 
+/** Administrator only: removes a test registration completely, then its private files (asa.delete_entry checks who asks). */
+export async function deleteEntry(_p: ActionState, f: FormData): Promise<ActionState> {
+  const r = await call<string[]>("delete_entry", { p_entry: text(f, "entry") });
+  if (r.error) return { error: r.error };
+  if (r.data?.length) await adminClient().storage.from("id-photos").remove(r.data);
+  refresh();
+  return { ok: "Deleted." };
+}
+
 export async function setPayment(_p: ActionState, f: FormData): Promise<ActionState> {
   return done(await call("set_payment", { p_entry: text(f, "entry"), p_status: text(f, "payment") }), "Payment saved.");
 }
