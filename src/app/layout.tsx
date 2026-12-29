@@ -6,6 +6,7 @@ import "./globals.css";
 const archivo = Archivo({ variable: "--font-sans", subsets: ["latin"], axes: ["wdth"] });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.arimaosportsacademy.com"),   // full links for shared previews
   title: { default: "Arimao Sports Academy", template: "%s · ASA" },
   description: "Badminton tournaments, results and live scores from Arimao Sports Academy.",
 };
