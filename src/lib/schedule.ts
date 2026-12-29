@@ -29,7 +29,7 @@ export function slotsOf(days: Day[], minutes: number): Slot[] {
 }
 
 /** Assigns each match a slot and a court. Returns the plan and the matches that did not fit. */
-export function autoSchedule(matches: PlanMatch[], slots: Slot[], courts: string[]) {
+export function autoSchedule(matches: PlanMatch[], slots: Slot[], courts: string[], from = "") {   // from: ISO time; earlier slots are never used for new matches
   const placed = new Map<string, { slot: number; court: string }>();
   const busy = new Set<string>();                       // "slot|court"
   const last = new Map<string, number>();               // person -> last slot played
@@ -47,6 +47,7 @@ export function autoSchedule(matches: PlanMatch[], slots: Slot[], courts: string
 
   for (const s of slots) {
     if (!queue.length) break;
+    if (from && s.at <= from) continue;                  // already gone (re-running the schedule mid-tournament)
     for (const court of courts) {
       if (busy.has(`${s.index}|${court}`)) continue;
       const i = queue.findIndex((m) => fed(m, s.index) && rested(m, s.index));

@@ -8,7 +8,7 @@ import { Countdown } from "@/components/countdown";
 import { LiveRefresh } from "@/components/live-refresh";
 import { ShuttleMark } from "@/components/live-match";
 import { MatchLine } from "@/components/match-line";
-import { Poster, STATUS_TONE } from "@/components/tournament-card";
+import { Poster } from "@/components/tournament-card";
 import { CategoryGrid, PlayerSearch, Podium, StatsRow, TournamentTabs } from "@/components/tournament-parts";
 import { categoryFacts, clock, dateRange, FORMAT_LABEL, longDay, moment, startsAt, STATUS_LABEL } from "@/lib/format";
 import { publicTournament } from "@/lib/public";
@@ -51,7 +51,7 @@ async function Tournament({ params, searchParams }: PageProps<"/tournaments/[slu
         <CourtFloor className="court-floor-low" />
         <div className="relative mx-auto grid w-full max-w-6xl gap-10 px-4 py-12 md:py-16 lg:grid-cols-[1.35fr_1fr] lg:items-center">
           <div>
-            <span className={`inline-block rounded-full bg-white px-3 py-1 text-xs font-semibold ring-1 ${STATUS_TONE[t.status] ?? "text-asa-navy ring-white/20"}`}>{STATUS_LABEL[t.status]}</span>
+            <span className="inline-block rounded-full bg-white px-3 py-1 text-xs font-semibold text-asa-navy">{STATUS_LABEL[t.status]}</span>
             <h1 className="mt-4 text-4xl leading-[0.95] font-extrabold tracking-tight uppercase [font-stretch:75%] md:text-6xl">{t.name}</h1>
             <p className="mt-3 text-white/75">Hosted by Arimao Sports Academy</p>
             <dl className="mt-8 grid gap-3 sm:grid-cols-3">
@@ -131,7 +131,7 @@ async function Tournament({ params, searchParams }: PageProps<"/tournaments/[slu
               {v.category.benchmark && (
                 <div className="mt-3 rounded-lg border bg-card p-4 text-sm">
                   <p className="font-semibold">Benchmark players</p>
-                  <p className="mb-2 text-muted-foreground">The reference players for this level. If you play at their level or higher, this is not your category.</p>
+                  <p className="mb-2 text-muted-foreground">The reference players for this level. If you play above their level, this is not your category.</p>
                   <ul className="list-disc space-y-0.5 pl-5">{v.category.benchmark.split("\n").map((b) => b.trim()).filter(Boolean).map((b) => <li key={b}>{b}</li>)}</ul>
                 </div>
               )}
@@ -183,7 +183,7 @@ async function Tournament({ params, searchParams }: PageProps<"/tournaments/[slu
 
 export default function TournamentPage(props: PageProps<"/tournaments/[slug]">) {
   return (
-    <Suspense fallback={<div className="asa-dark flex-1 px-4 py-16 text-center text-white/70">Loading the tournament…</div>}>
+    <Suspense fallback={<div className="asa-dark min-h-dvh flex-1 px-4 py-16 text-center text-white/70">Loading the tournament…</div>}>
       <Tournament {...props} />
     </Suspense>
   );

@@ -41,7 +41,7 @@ export default async function SiteLayout({ children }: LayoutProps<"/">) {
           </nav>
         </div>
       </header>
-      <div id="main" className="flex flex-1 flex-col">{children}</div>
+      <main id="main" className="flex flex-1 flex-col">{children}</main>
       <footer className="bg-asa-navy text-white/75">
         <div className="mx-auto max-w-6xl px-4 py-10 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-6">
@@ -52,9 +52,9 @@ export default async function SiteLayout({ children }: LayoutProps<"/">) {
                 <span className="block text-white/70">Legends start here.</span>
               </span>
             </Link>
-            <nav aria-label="Footer" className="flex flex-wrap gap-x-5 gap-y-1">
-              {NAV.map((n) => <Link key={n.href} href={n.href} className="hover:text-white">{n.label}</Link>)}
-              <Link href="/privacy" className="hover:text-white">Privacy</Link>
+            <nav aria-label="Footer" className="flex flex-wrap gap-x-5">
+              {NAV.map((n) => <Link key={n.href} href={n.href} className="py-2 hover:text-white">{n.label}</Link>)}
+              <Link href="/privacy" className="py-2 hover:text-white">Privacy</Link>
             </nav>
           </div>
           <p className="mt-8 border-t border-white/15 pt-6 text-white/60">© {await year()} Arimao Sports Academy. All rights reserved.</p>

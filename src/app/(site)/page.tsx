@@ -7,7 +7,7 @@ import { TournamentCard } from "@/components/tournament-card";
 import { GALLERY } from "@/content/gallery";
 import { publicTournaments } from "@/lib/public";
 
-const TILE = ["bg-asa-red text-white", "bg-asa-blue text-white", "bg-asa-purple text-white", "bg-asa-green text-asa-navy", "bg-asa-yellow text-asa-navy"];
+const TILE = ["bg-asa-red text-asa-navy", "bg-asa-blue text-asa-navy", "bg-asa-purple text-white", "bg-asa-green text-asa-navy", "bg-asa-yellow text-asa-navy"];
 
 async function NextTournaments() {
   const { current } = await publicTournaments();
@@ -65,7 +65,7 @@ export default function Home() {
               {g.photo && <Image src={`/gallery/${g.photo}`} alt={g.alt || g.title} fill sizes="(min-width: 768px) 33vw, 50vw" className="object-cover" />}
               <figcaption className={`relative ${g.photo ? "rounded bg-asa-navy/80 p-2 text-white" : ""}`}>
                 <span className="block text-lg font-bold leading-tight">{g.title}</span>
-                <span className="text-sm opacity-80">{g.when}{g.photo ? "" : ". Photos coming soon"}</span>
+                <span className="text-sm">{g.when}{g.photo ? "" : ". Photos coming soon"}</span>
               </figcaption>
             </figure>
           ))}

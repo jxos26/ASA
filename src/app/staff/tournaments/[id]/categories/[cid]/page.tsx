@@ -60,7 +60,6 @@ function IdCheck({ p }: { p: Player }) {
 function DecideFields({ e, t, c }: { e: Row; t: string; c: string }) {
   return (<>
     <input type="hidden" name="entry" value={e.id} /><input type="hidden" name="version" value={e.version} />
-    <input type="hidden" name="email" value={e.players[0]?.email ?? ""} /><input type="hidden" name="label" value={e.label} />
     <input type="hidden" name="tournament" value={t} /><input type="hidden" name="category_name" value={c} />
   </>);
 }

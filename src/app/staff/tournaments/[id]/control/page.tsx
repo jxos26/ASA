@@ -272,6 +272,7 @@ async function Control({ params }: { params: PageProps<"/staff/tournaments/[id]/
                     <Field label="Correct score (side 1 first)" name="games" defaultValue={score(x.m.games)} required />
                     <Field label="Reason (kept in the history)" name="reason" required />
                     {x.m.next_match_id && <label className="flex items-center gap-2 text-xs"><input type="checkbox" name="cascade" /> If the next match has started, reset it and the matches after it</label>}
+                    {x.m.kind === "group" && <label className="flex items-center gap-2 text-xs"><input type="checkbox" name="cascade" /> If the knockout is already made, save anyway (it does not change by itself: swap entries there if needed)</label>}
                     <Button size="sm" type="submit" className="w-fit">Save correction</Button>
                   </ActionForm>
                 </details>

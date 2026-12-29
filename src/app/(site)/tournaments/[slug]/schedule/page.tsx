@@ -75,5 +75,5 @@ async function Schedule({ params, searchParams }: PageProps<"/tournaments/[slug]
 }
 
 export default function SchedulePage(props: PageProps<"/tournaments/[slug]/schedule">) {
-  return <Suspense fallback={<div className="asa-dark flex-1 px-4 py-16 text-center text-white/70">Loading the schedule…</div>}><Schedule {...props} /></Suspense>;
+  return <Suspense fallback={<div className="asa-dark min-h-dvh flex-1 px-4 py-16 text-center text-white/70">Loading the schedule…</div>}><Schedule {...props} /></Suspense>;
 }

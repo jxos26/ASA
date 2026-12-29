@@ -47,4 +47,8 @@ const kept = autoSchedule([{ ...M('k1', 1, ['a', 'b']), fixed: { slot: 0, court:
 assert.equal(kept.plan.length, 1, 'only the new match is in the plan');
 assert.equal(kept.plan[0].at, slots[1].at, 'it takes the next free slot on court 1');
 
+// re-run mid-tournament: slots already gone are never used for new matches
+const later = autoSchedule([M('n1', 2, ['g', 'h'])], slots, ['1'], slots[2].at);
+assert.equal(later.plan[0].at, slots[3].at, 'the first slot after now, not 08:00 that morning');
+
 console.log('auto-schedule: all checks passed');

@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 const SignIn = z.object({
   email: z.email("Enter your email address."),
   password: z.string().min(1, "Enter your password."),
-  next: z.string().regex(/^\/(?!\/)/).catch("/staff"),           // only paths on this site, never another site
+  next: z.string().regex(/^\/(?![/\\])[^\\]*$/).catch("/staff"),   // only paths on this site: no "//x" and no "/\x" (browsers read \ as /)
 });
 
 const SignUp = z.object({

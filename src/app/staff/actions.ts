@@ -108,9 +108,15 @@ export async function decide(_p: ActionState, f: FormData): Promise<ActionState>
   if (r.error) return { error: r.error };
   refresh();
   if (status !== "approved" && status !== "rejected") return { ok: `Registration ${status}.` };
-  const email = text(f, "email");
-  if (!email) return { ok: `Registration ${status}. No email was sent: this registration has no email address.` };
-  const sent = await sendEmail(email, `${text(f, "tournament")}: registration ${status === "approved" ? "approved" : "not accepted"}`, await decisionEmail(entry, status, text(f, "label"), text(f, "reason")));
+  // who to email and what to say come from the database, not the form, so the form can't send mail to anyone else
+  const db = await asa();
+  const { data: row } = await db.from("entries").select("category_id, category:categories(tournament:tournaments(name))").eq("id", entry).maybeSingle();
+  const { data: list } = row ? await db.rpc("list_entries", { p_category: row.category_id }) : { data: null };
+  const e = ((list ?? []) as { id: string; label: string; reason: string; players: { email: string | null }[] }[]).find((x) => x.id === entry);
+  const email = e?.players[0]?.email ?? "";
+  if (!e || !email) return { ok: `Registration ${status}. No email was sent: this registration has no email address.` };
+  const tname = (row?.category as unknown as { tournament: { name: string } } | null)?.tournament.name ?? "Arimao Sports Academy";
+  const sent = await sendEmail(email, `${tname}: registration ${status === "approved" ? "approved" : "not accepted"}`, await decisionEmail(entry, status, e.label, e.reason));
   return { ok: `Registration ${status}. ${sent ? `Email sent to ${email}.` : "No email was sent (email is not set up yet: RESEND_API_KEY and EMAIL_FROM)."}` };
 }
 
@@ -217,10 +223,11 @@ export async function runAutoSchedule(_p: ActionState, f: FormData): Promise<Act
   }
   const slots = slotsOf(t.schedule_days, t.match_minutes);
   const courts = Array.from({ length: t.court_count }, (_, i) => String(i + 1));
-  const open = matches.filter((m) => m.status === "pending" || m.status === "ready");
+  // matches on court now hold their court and players (kept as fixed below); played ones hold nothing
+  const open = matches.filter((m) => m.status === "pending" || m.status === "ready" || (m.status === "in_progress" && m.scheduled_at && m.court));
   const openIds = new Set(open.map((m) => m.id));
   const plan: PlanMatch[] = open.map((m) => {
-    const keep = !replan && m.scheduled_at && m.court ? slotAt(slots, m.scheduled_at) : -1;
+    const keep = (!replan || m.status === "in_progress") && m.scheduled_at && m.court ? slotAt(slots, m.scheduled_at) : -1;
     return {
       id: m.id, category: categories.find((c) => c.id === m.category_id)?.name ?? "", round: m.round, position: m.position,
       people: [m.entry1_id, m.entry2_id].flatMap((e) => (e ? people.get(e) ?? [] : [])),
@@ -229,7 +236,7 @@ export async function runAutoSchedule(_p: ActionState, f: FormData): Promise<Act
     };
   });
   if (!plan.some((m) => !m.fixed)) return { ok: "Every match already has a court and a time." };
-  const { plan: rows, unplaced } = autoSchedule(plan, slots, courts);
+  const { plan: rows, unplaced } = autoSchedule(plan, slots, courts, new Date().toISOString());
   const r = await call<number>("apply_schedule", { p_tournament: id, p_rows: rows });
   if (r.error) return { error: r.error };
   refresh();

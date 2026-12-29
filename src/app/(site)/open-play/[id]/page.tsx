@@ -22,5 +22,5 @@ async function Board({ params }: { params: PageProps<"/open-play/[id]">["params"
 }
 
 export default function OpenPlayBoardPage({ params }: PageProps<"/open-play/[id]">) {
-  return <Suspense fallback={<div className="mx-auto w-full max-w-6xl px-4 py-16 text-muted-foreground">Loading…</div>}><Board params={params} /></Suspense>;
+  return <Suspense fallback={<div className="mx-auto min-h-dvh w-full max-w-6xl px-4 py-16 text-muted-foreground">Loading…</div>}><Board params={params} /></Suspense>;
 }

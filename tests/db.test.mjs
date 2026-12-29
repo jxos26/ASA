@@ -333,6 +333,9 @@ section('groups then knockout');
   ok(semis.length === 2 && semis.every(m => groupOf[m.entry1_id] !== groupOf[m.entry2_id]), 'no semifinal between two players of the same group');
   ok(new Set(semis.flatMap(m => [m.entry1_id, m.entry2_id])).size === 4 && semis.flatMap(m => [m.entry1_id, m.entry2_id]).includes(ids[0]), 'the four who went through include the top seed');
   await refused(async () => call(ORG, 'asa.advance_to_knockout', GK), /already made/, 'the knockout is made only once');
+  { const g1 = (await sys(`select * from asa.matches where category_id = $1 and kind = 'group' and status = 'finished' limit 1`, [GK]))[0];
+    await refused(async () => call(ORG, 'asa.correct_result', g1.id, [[21, 12], [21, 12]], 'typo', g1.version, false), /knockout was already made/, 'a group correction after the knockout needs confirming');
+    ok(await call(ORG, 'asa.correct_result', g1.id, [[21, 12], [21, 12]], 'typo', g1.version, true) > g1.version, 'confirmed, the group correction is saved'); }
   for (const m of semis) await play(m.id, [[21, 15], [21, 15]]);
   const fin = ko.find(m => m.round === 2);
   await play(fin.id, [[21, 19], [21, 19]]);

@@ -47,5 +47,5 @@ async function Petition({ params, searchParams }: PageProps<"/tournaments/[slug]
 }
 
 export default function PetitionPage(props: PageProps<"/tournaments/[slug]/petition">) {
-  return <Suspense fallback={<div className="mx-auto w-full max-w-2xl px-4 py-16 text-muted-foreground">Loading…</div>}><Petition {...props} /></Suspense>;
+  return <Suspense fallback={<div className="mx-auto min-h-dvh w-full max-w-2xl px-4 py-16 text-muted-foreground">Loading…</div>}><Petition {...props} /></Suspense>;
 }

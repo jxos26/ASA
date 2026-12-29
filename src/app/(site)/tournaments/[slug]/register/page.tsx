@@ -51,5 +51,5 @@ async function Registration({ params }: { params: PageProps<"/tournaments/[slug]
 }
 
 export default function RegisterPage({ params }: PageProps<"/tournaments/[slug]/register">) {
-  return <Suspense fallback={<div className="mx-auto w-full max-w-2xl px-4 py-16 text-muted-foreground">Loading…</div>}><Registration params={params} /></Suspense>;
+  return <Suspense fallback={<div className="mx-auto min-h-dvh w-full max-w-2xl px-4 py-16 text-muted-foreground">Loading…</div>}><Registration params={params} /></Suspense>;
 }

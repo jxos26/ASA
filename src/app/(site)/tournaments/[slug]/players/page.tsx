@@ -73,9 +73,9 @@ async function Players({ params, searchParams }: PageProps<"/tournaments/[slug]/
             {letters.map((l) => (
               <div key={l} id={`l-${l}`} className="mb-4 scroll-mt-16">
                 <h3 className="mb-1 text-lg font-extrabold text-asa-yellow">{l}</h3>
-                <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2 md:grid-cols-3">
+                <ul className="grid gap-x-6 sm:grid-cols-2 md:grid-cols-3">
                   {d.names.filter((n) => n[0]?.toUpperCase() === l).map((n) => (
-                    <li key={n}><Link href={`/tournaments/${t.slug}/players?q=${encodeURIComponent(n)}`} className="hover:text-asa-yellow hover:underline">{n}</Link></li>
+                    <li key={n}><Link href={`/tournaments/${t.slug}/players?q=${encodeURIComponent(n)}`} className="inline-block py-1.5 hover:text-asa-yellow hover:underline">{n}</Link></li>
                   ))}
                 </ul>
               </div>
@@ -89,5 +89,5 @@ async function Players({ params, searchParams }: PageProps<"/tournaments/[slug]/
 }
 
 export default function PlayersPage(props: PageProps<"/tournaments/[slug]/players">) {
-  return <Suspense fallback={<div className="asa-dark flex-1 px-4 py-16 text-center text-white/70">Loading…</div>}><Players {...props} /></Suspense>;
+  return <Suspense fallback={<div className="asa-dark min-h-dvh flex-1 px-4 py-16 text-center text-white/70">Loading…</div>}><Players {...props} /></Suspense>;
 }
