@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ActionForm } from "@/components/action-form";
+import { PetitionList, type Petition } from "@/components/staff/petition-list";
 import { Choice, Field } from "@/components/field";
 import { CategoryForm } from "@/components/staff/category-form";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -12,7 +13,7 @@ import { categoryFacts, FORMAT_LABEL, localInput, moment, posterUrl, STATUS_LABE
 import { TOURNAMENT_COLUMNS } from "@/lib/public";
 import { requireStaff } from "@/lib/staff";
 import type { Category, Tournament, TournamentStatus } from "@/lib/types";
-import { decidePetition, drawAll, setStatus, updateTournament } from "../../actions";
+import { drawAll, setStatus, updateTournament } from "../../actions";
 
 export const metadata: Metadata = { title: "Tournament" };
 
@@ -23,10 +24,6 @@ const NEXT: Record<TournamentStatus, TournamentStatus[]> = {
   ongoing: ["completed", "cancelled"], completed: ["ongoing"], cancelled: ["draft"],
 };
 
-type Petition = { has_photo: boolean; id: string; entry_label: string; category_name: string; petitioner_name: string; petitioner_contact: string; reason: string;
-  status: "open" | "upheld" | "dismissed"; decision_note: string; created_at: string };
-const PETITION_TONE = { open: "text-asa-warn", upheld: "text-destructive", dismissed: "text-asa-ok" } as const;
-const PETITION_LABEL = { open: "Open", upheld: "Upheld: above the level", dismissed: "Dismissed" } as const;
 
 async function Manage({ params }: { params: PageProps<"/staff/tournaments/[id]">["params"] }) {
   const { id } = await params;
@@ -50,7 +47,7 @@ async function Manage({ params }: { params: PageProps<"/staff/tournaments/[id]">
     <div className="space-y-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm text-muted-foreground"><Link href="/staff" className="underline">Tournaments</Link></p>
+          <p className="text-sm text-muted-foreground"><Link href="/staff/tournaments" className="underline">Tournaments</Link></p>
           <h1 className="text-3xl font-extrabold [font-stretch:85%]">{t.name}</h1>
           <p className="text-muted-foreground">{STATUS_LABEL[t.status]}{shown ? "" : ". Not shown to the public"}</p>
         </div>
@@ -112,30 +109,7 @@ async function Manage({ params }: { params: PageProps<"/staff/tournaments/[id]">
         <section id="petitions" className="scroll-mt-4">
           <h2 className="mb-1 text-xl font-bold">Petitions{petitions.some((p) => p.status === "open") ? ` (${petitions.filter((p) => p.status === "open").length} open)` : ""}</h2>
           <p className="mb-3 text-sm text-muted-foreground">Players file these from the public tournament page{t.petition_closes_at ? ` until ${moment(t.petition_closes_at)}` : " (set a petition deadline below)"}. Only organizers see them.</p>
-          {petitions.length ? (
-            <ul className="space-y-3">
-              {petitions.map((p) => (
-                <li key={p.id} className="rounded-lg border bg-card p-4">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="font-semibold">{p.entry_label} <span className="font-normal text-muted-foreground">in {p.category_name}</span></span>
-                    <span className={`text-sm font-semibold ${PETITION_TONE[p.status]}`}>{PETITION_LABEL[p.status]}</span>
-                  </div>
-                  <p className="mt-2 text-sm whitespace-pre-line">{p.reason}</p>
-                  {p.has_photo && <a href={`/staff/petition-photo/${p.id}`} target="_blank" rel="noreferrer" className="mt-1 inline-block text-sm font-medium underline">See the picture</a>}
-                  <p className="mt-1 text-xs text-muted-foreground">Filed by {p.petitioner_name} ({p.petitioner_contact}), {moment(p.created_at)}</p>
-                  {p.decision_note && <p className="mt-2 text-sm"><span className="font-medium">Decision note:</span> {p.decision_note}</p>}
-                  <ActionForm action={decidePetition} className="mt-3 flex flex-wrap items-end gap-2">
-                    <input type="hidden" name="petition" value={p.id} />
-                    <select name="status" defaultValue={p.status} aria-label={`Decision on the petition against ${p.entry_label}`} className="h-9 rounded-md border bg-background px-2 text-sm">
-                      <option value="open">Open</option><option value="upheld">Upheld (above the level)</option><option value="dismissed">Dismissed</option>
-                    </select>
-                    <Field label="Note (after due process)" name="note" defaultValue={p.decision_note} className="min-w-56 flex-1" />
-                    <Button type="submit" variant="outline">Save</Button>
-                  </ActionForm>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="rounded-lg border bg-card p-4 text-muted-foreground">No petitions yet.</p>}
+          <PetitionList petitions={petitions} />
         </section>
       )}
 

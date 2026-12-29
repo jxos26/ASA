@@ -413,6 +413,16 @@ section('registration details: address, Facebook, player photo, references and p
   ok(gone && gone.player_id === null, 'then the daily clean-up deletes it (no player attached)', gone);
   await sys("update asa.petitions set photo_path = null where id = $1", [P2]);
 
+  section('the staff dashboard: what needs doing, only for tournaments you run');
+  const [dash] = (await rows(ORG, 'asa.staff_dashboard')).filter(x => x.tournament_id === T);
+  const pend = (await sys("select count(*)::int n from asa.entries e join asa.categories c on c.id = e.category_id where c.tournament_id = $1 and e.status = 'pending'", [T]))[0].n;
+  ok(dash && dash.to_decide === pend && dash.matches > 0, 'the organizer sees their tournament with its counts', dash);
+  ok(!(await rows(ORG2, 'asa.staff_dashboard')).some(x => x.tournament_id === T), 'another organizer does not see it');
+  ok((await rows(ADMIN, 'asa.staff_dashboard')).some(x => x.tournament_id === T), 'the administrator sees every tournament');
+  ok((await rows(ORG, 'asa.entries_to_decide')).filter(x => x.tournament_id === T).length === pend, 'the registrations to decide match the count');
+  ok((await rows(ORG2, 'asa.entries_to_decide')).every(x => x.tournament_id !== T), 'and other organizers do not see them');
+  await refused(async () => rows(null, 'asa.staff_dashboard'), /permission denied/, 'the public cannot see the dashboard');
+
   section('the administrator deletes a test registration completely');
   const DC = await cat({ name: 'Delete Test Singles', discipline: 'singles', gender: 'men', capacity: 8 });
   const [d1] = await rows(ORG, 'asa.add_entry', DC, pl('Test Tess'));
