@@ -9,17 +9,16 @@ import { LiveRefresh } from "@/components/live-refresh";
 import { MatchLine } from "@/components/match-line";
 import { Poster, STATUS_TONE } from "@/components/tournament-card";
 import { CategoryGrid, PlayerSearch, Podium, StatsRow, TournamentTabs } from "@/components/tournament-parts";
-import { categoryFacts, clock, dateRange, FORMAT_LABEL, longDay, moment, posterUrl, startsAt, STATUS_LABEL } from "@/lib/format";
+import { categoryFacts, clock, dateRange, FORMAT_LABEL, longDay, moment, startsAt, STATUS_LABEL } from "@/lib/format";
 import { publicTournament } from "@/lib/public";
 import { loadTournament } from "@/lib/tournament-page";
 
-// The shared-link preview (Messenger, Facebook): the tournament's name, date and venue, with its poster as the picture.
+// The shared-link preview (Messenger, Facebook): the tournament's name, date and venue; the picture is ./opengraph-image.tsx.
 export async function generateMetadata({ params }: PageProps<"/tournaments/[slug]">): Promise<Metadata> {
   const t = await publicTournament((await params).slug);
   if (!t) return { title: "Tournament" };
   const description = [t.ends_on && t.ends_on !== t.starts_on ? dateRange(t.starts_on, t.ends_on) : longDay(t.starts_on), t.venue].filter(Boolean).join(", ");
-  const poster = posterUrl(t.poster_path);
-  return { title: t.name, description, openGraph: { title: t.name, description, siteName: "Arimao Sports Academy", type: "website", locale: "en_PH", url: `/tournaments/${t.slug}`, ...(poster && { images: [poster] }) } };
+  return { title: t.name, description, openGraph: { title: t.name, description, siteName: "Arimao Sports Academy", type: "website", locale: "en_PH", url: `/tournaments/${t.slug}` } };
 }
 
 async function Tournament({ params, searchParams }: PageProps<"/tournaments/[slug]">) {
