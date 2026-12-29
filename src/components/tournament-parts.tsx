@@ -66,7 +66,7 @@ export function CategoryGrid({ slug, categories, registered, selected, before }:
   slug: string; categories: CategoryView[]; registered: Registered[]; selected?: string; before: boolean;
 }) {
   return (
-    <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid grid-cols-2 gap-2 lg:grid-cols-3">
       {categories.map((v) => {
         const c = v.category, n = registered.filter((r) => r.category_id === c.id).length;
         const ms = v.matches.filter((m) => m.kind !== "extra"), played = ms.filter((m) => m.status === "finished").length;

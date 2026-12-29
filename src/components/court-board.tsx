@@ -52,16 +52,16 @@ export function CourtBox({ court, live, next, labels, big = false }: {
   const m = live?.m, cur = m?.games.at(-1) ?? [0, 0];
   const upcoming = next.slice(0, big ? 3 : 1);
   return (
-    <section aria-label={`Court ${court}`} className={`flex min-h-0 flex-col overflow-hidden rounded-2xl ring-1 ${m ? "bg-white/[0.08] ring-asa-yellow/40" : "bg-white/[0.04] ring-white/10"} ${big ? "p-8" : "p-4"}`}>
+    <section aria-label={`Court ${court}`} className={`flex min-h-0 flex-col overflow-hidden rounded-2xl ring-1 ${m ? "bg-white/[0.08] ring-asa-yellow/40" : "bg-white/[0.04] ring-white/10"} ${big ? "p-4 sm:p-8" : "p-4"}`}>
       <header className="flex items-center justify-between gap-3">
-        <h2 className={`font-extrabold [font-stretch:80%] ${big ? "text-5xl" : "text-2xl"}`}>Court {court}</h2>
-        {m && <MatchTimer since={m.started_at} className={big ? "text-4xl" : "text-xl"} />}
+        <h2 className={`font-extrabold [font-stretch:80%] ${big ? "text-3xl sm:text-5xl" : "text-2xl"}`}>Court {court}</h2>
+        {m && <MatchTimer since={m.started_at} className={big ? "text-2xl sm:text-4xl" : "text-xl"} />}
       </header>
       {m && live ? (
-        <div className="flex flex-1 flex-col justify-center gap-1">
-          <p className={`truncate text-white/60 ${big ? "text-2xl" : "text-sm"}`}>{live.cat}, {roundName(m, live.last)}</p>
+        <div className="flex flex-1 flex-col justify-center gap-1 py-2">
+          <p className={`truncate text-white/60 ${big ? "text-base sm:text-2xl" : "text-sm"}`}>{live.cat}, {roundName(m, live.last)}</p>
           {([1, 2] as const).map((side) => (
-            <div key={side} className={`flex items-center justify-between gap-3 font-semibold ${big ? "text-[clamp(2rem,4.5vw,4.5rem)] leading-tight" : "text-xl leading-snug"}`}>
+            <div key={side} className={`flex items-center justify-between gap-3 font-semibold ${big ? "text-[clamp(1.4rem,4.5vw,4.5rem)] leading-tight" : "text-lg leading-snug sm:text-xl"}`}>
               <SideNames label={name(side === 1 ? m.entry1_id : m.entry2_id)} side={side} m={m} big={big} />
               <span className="flex shrink-0 items-baseline gap-3 tabular-nums">
                 {m.games.slice(0, -1).map((g, i) => <span key={i} className={`text-white/45 ${big ? "text-[0.6em]" : "text-base"}`}>{g[side - 1]}</span>)}
@@ -71,9 +71,9 @@ export function CourtBox({ court, live, next, labels, big = false }: {
           ))}
         </div>
       ) : (
-        <p className={`flex flex-1 items-center text-white/40 ${big ? "text-4xl" : "text-lg"}`}>Court free</p>
+        <p className={`flex flex-1 items-center text-white/40 ${big ? "text-2xl sm:text-4xl" : "text-lg"}`}>Court free</p>
       )}
-      <footer className={`mt-2 border-t border-white/10 pt-2 text-white/70 ${big ? "text-2xl" : "text-xs"}`}>
+      <footer className={`mt-2 border-t border-white/10 pt-2 text-white/70 ${big ? "text-sm sm:text-2xl" : "text-xs"}`}>
         {upcoming.length ? upcoming.map((x, i) => (
           <p key={x.m.id} className="truncate">
             <span className="font-semibold text-asa-blue">{i === 0 ? "Next" : "Then"}:</span> {name(x.m.entry1_id)} vs {name(x.m.entry2_id)}

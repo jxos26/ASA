@@ -19,14 +19,14 @@ async function OneCourt({ params }: { params: PageProps<"/tv/[slug]/court/[court
   const c = decodeURIComponent(court).trim();
   const { live, next } = courtsOf(categories, t.court_count);
   return (
-    <main className="flex h-dvh flex-col overflow-hidden bg-asa-navy p-6 text-white">
+    <main className="flex min-h-dvh flex-col bg-asa-navy p-3 text-white sm:p-6 lg:h-dvh lg:overflow-hidden">
       <LiveRefresh categoryIds={categories.map((v) => v.category.id)} every={10} />
-      <header className="mb-4 flex shrink-0 items-center gap-4">
+      <header className="mb-4 flex shrink-0 items-center gap-3 sm:gap-4">
         <Logo height={44} priority />
-        <h1 className="truncate text-2xl font-bold text-white/80">{t.name}</h1>
-        <Link href={`/tv/${t.slug}`} className="ml-auto text-sm text-white/40 hover:text-white/70">All courts</Link>
+        <h1 className="min-w-0 truncate text-base font-bold text-white/80 sm:text-2xl">{t.name}</h1>
+        <Link href={`/tv/${t.slug}`} className="ml-auto shrink-0 text-sm text-white/40 hover:text-white/70">All courts</Link>
       </header>
-      <div className="grid min-h-0 flex-1"><CourtBox court={c} live={live(c)} next={next(c)} labels={labels} big /></div>
+      <div className="grid flex-1 lg:min-h-0"><CourtBox court={c} live={live(c)} next={next(c)} labels={labels} big /></div>
     </main>
   );
 }
