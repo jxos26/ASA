@@ -18,9 +18,14 @@ Severity: Critical, High, Medium, Low. Status: Fixed (verified), Open, By design
 | B11 | Tournament page | Layout shift 0.29 on phones | Medium | Short loading placeholder | Placeholder fills the screen | Fixed in code; confirm with Lighthouse after deploy |
 | B12 | Site | No robots.txt or sitemap | Low | Missing | `app/robots.ts`, `app/sitemap.ts` | Fixed: fetched locally |
 | B13 | Category page | Benchmark text ruled out benchmark players themselves | Low | Wording | "above their level" | Fixed |
+| B20 | Match Control | With 300 matches the page rendered 11.7 MB of HTML, 29,500 elements and 1,218 dropdowns (about 42 s on a dev server); every live refresh redraws it all | **High** (event day) | Every match row rendered with its own forms, even in collapsed lists | Filter by category and player; 25 rows per list with "show all" | Fixed: measured 5,000 elements and 2 MB (about 14 s on dev); filter checked ("kiara" shows 17 of 278) |
+| B21 | Staff category page, Team (phones) | Tables squeezed to one word per line; payment Save and role buttons cut off at the right edge | Medium | 7-column tables at 390 px | Rows stack into cards with column labels on phones (`STACK_CELL`); desktop unchanged | Fixed: checked on a 390 px screen |
+| B22 | Whole site | Unknown links showed the plain black Next.js 404 with no way back | Low | No `not-found` page | Branded page with links to Tournaments, Home, Staff | Fixed: checked in a browser |
+| B23 | Staff dashboard (phones) | Number cards took the whole first screen | Low | Icons squeezed labels | Icons hidden on phones, tighter padding | Fixed |
 | B14 | Auto-schedule | A feeder can land at the same time as a hand-scheduled later-round match | Low | Only forward dependencies checked | - | Open |
 | B15 | Auto-schedule | Kept matches make rest stricter than needed | Low | Latest slot per player only | - | Open |
 | B16 | History log | Serve, seed and per-match bulk-schedule changes are not logged | Low | Missing log calls | - | Open |
 | B17 | Check-in | Viewer-role staff can check players in (logged) | Low | Uses `can_see` | - | Open: confirm whether door staff need it |
 | B18 | Headers | No Content-Security-Policy | Low | Not set | - | Open: add as report-only first |
 | B19 | Uploads | File type comes from the browser (private files, 60-second links) | Low | No byte check | - | Open |
+| B24 | Open Play queue / tests | The DB check "court 1 takes the first four in line" failed once in four runs | Low | Players who join in the same clock tick are ordered by random id. The local test database has a coarse clock; live Postgres timestamps are microseconds apart | - | Open: add a join sequence number as the tie-break. Not hidden: noted here |

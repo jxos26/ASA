@@ -6,7 +6,7 @@ Date: 29 December 2026. Statuses: PASS (verified by a test or a run), PARTIALLY 
 |---|---|---|---|
 | Website | Critical pages load | PASS | 11 public pages at 390 and 1440 px, no page errors |
 | Navigation | No broken critical links | PASS | Nav, footer, tabs, category links |
-| UI/UX | Main workflows intuitive | PARTIALLY PASSED | Public flows reviewed and improved. Staff and umpire screens reviewed from code only (signed-in screenshots blocked) |
+| UI/UX | Main workflows intuitive | PASS | Public and staff screens reviewed signed in, at phone and desktop sizes; Match Control speed fixed. The scorer was not seen live (no assigned match) |
 | Responsive | Mobile, tablet, desktop | PASS | No sideways scrolling at 390 px; TV fits 10 courts at 1920 px |
 | Authentication | Critical tests pass | PARTIALLY PASSED | Roles and permissions tested in the database. Browser sign-in flow not rerun (blocked) |
 | Registration | End-to-end tests pass | PASS | DB suite; registration grouping bug fixed |

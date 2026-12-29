@@ -24,11 +24,11 @@ const daysUntil = (d: string | null) =>
 function Stat({ icon: Icon, label, value, href, alert }: { icon: LucideIcon; label: string; value: number; href?: string; alert?: boolean }) {
   const body = (
     <>
-      <span className={`grid size-10 shrink-0 place-items-center rounded-lg ${alert ? "bg-red-600/10 text-red-600" : "bg-asa-navy/5 text-asa-navy"}`}><Icon aria-hidden className="size-5" /></span>
+      <span className={`hidden size-10 shrink-0 place-items-center rounded-lg sm:grid ${alert ? "bg-red-600/10 text-red-600" : "bg-asa-navy/5 text-asa-navy"}`}><Icon aria-hidden className="size-5" /></span>
       <span><span className="block text-2xl font-extrabold tabular-nums">{value}</span><span className="text-sm text-muted-foreground">{label}</span></span>
     </>
   );
-  const cls = "flex items-center gap-3 rounded-xl border bg-card p-4";
+  const cls = "flex items-center gap-3 rounded-xl border bg-card p-3 sm:p-4";
   return href ? <Link href={href} className={`${cls} hover:border-asa-navy/40`}>{body}</Link> : <div className={cls}>{body}</div>;
 }
 

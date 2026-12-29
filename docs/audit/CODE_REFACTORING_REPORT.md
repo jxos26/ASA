@@ -32,6 +32,10 @@ Approach: the `ponytail` skill (smallest correct change, root causes, no rewrite
 | `src/app/staff/tournaments/[id]/categories/[cid]/page.tsx` | Two unused hidden fields removed | Dead code after S2 |
 | `src/app/(site)/layout.tsx`, `page.tsx`, the tournament pages, `globals.css` | `<main>`, contrast, tap targets, full-height loading placeholders | Accessibility, layout shift |
 | `src/app/robots.ts`, `src/app/sitemap.ts` | New | SEO |
+| `src/app/staff/tournaments/[id]/control/page.tsx` | Filter and 25-row cap | B20, event-day speed |
+| `src/lib/utils.ts` (`STACK_CELL`), the staff category page, `staff/team/page.tsx` | Tables stack into cards on phones | B21 |
+| `src/app/not-found.tsx` | New, branded | B22 |
+| `src/app/staff/page.tsx` | Compact number cards on phones | B23 |
 | `supabase/migrations/20261229110000_group_correction_guard.sql` | `_set_result` guard | B3 |
 | `supabase/migrations/20261229120000_abuse_limits.sql` | `register_entry` and `file_petition` limits | S3, S4 |
 | `tests/db.test.mjs`, `tests/schedule.test.ts` | +8 checks | Each fix leaves a test behind |
@@ -40,7 +44,7 @@ Approach: the `ponytail` skill (smallest correct change, root causes, no rewrite
 
 - **Duplication:** the category split existed only once, but it was broken. It is now shared. No other meaningful duplication was found.
 - **Dead code:** two hidden form fields (removed).
-- **Dependencies:** current versions. `cn` (^0.5.2) in `package.json` looks unused next to the local `cn` helper. Worth checking with `npx knip` before removing.
+- **Dependencies:** current versions, and none unused that I found (`cn` is used, through `src/lib/utils.ts`).
 - **Error handling:** database errors come back as readable messages (`explain()`), and the scorer shows "Not saved yet" with a reload button for stale data.
 - **Line endings:** the repo mixes CRLF and LF files. Git normalizes them, but a `.gitattributes` with `* text=auto eol=lf` would stop noisy diffs.
 

@@ -9,6 +9,7 @@ import { Choice, Field } from "@/components/field";
 import { CategoryForm } from "@/components/staff/category-form";
 import { Button } from "@/components/ui/button";
 import { asa } from "@/lib/asa";
+import { STACK_CELL } from "@/lib/utils";
 import { categoryFacts, FORMAT_LABEL } from "@/lib/format";
 import { TOURNAMENT_COLUMNS } from "@/lib/public";
 import { requireStaff } from "@/lib/staff";
@@ -99,20 +100,20 @@ async function CategoryAdmin({ params }: { params: PageProps<"/staff/tournaments
         <h2 className="mb-3 text-xl font-bold">Registrations</h2>
         {entries.length === 0 ? <p className="text-muted-foreground">No registrations yet.</p> : (
           <div className="overflow-x-auto rounded-lg border bg-card">
-            <table className="w-full text-sm">
-              <thead className="border-b text-left text-xs text-muted-foreground">
+            <table className="w-full text-sm max-md:block">
+              <thead className="border-b text-left text-xs text-muted-foreground max-md:hidden">
                 <tr><th className="p-3">Entry</th><th className="p-3">Players</th><th className="p-3">Status</th>{manage && <th className="p-3">Payment</th>}<th className="p-3">Seed</th><th className="p-3">Arrived</th>{manage && <th className="p-3">Decide</th>}</tr>
               </thead>
-              <tbody>
+              <tbody className="max-md:block">
                 {entries.map((e) => (
-                  <tr key={e.id} data-entry={e.id} className="border-b align-top last:border-0">
-                    <td className="p-3 font-medium">{e.label}{e.players[0]?.email && <span className="block text-xs font-normal text-muted-foreground">{e.players[0].email}</span>}{e.reference_names && <span className="mt-1 block text-xs font-normal"><span className="text-muted-foreground">References:</span> {e.reference_names}</span>}</td>
-                    <td className="p-3">{e.players.map((p) => (
+                  <tr key={e.id} data-entry={e.id} className="border-b align-top last:border-0 max-md:block max-md:px-4 max-md:py-2">
+                    <td className={`${STACK_CELL} font-medium max-md:text-base`}>{e.label}{e.players[0]?.email && <span className="block text-xs font-normal text-muted-foreground">{e.players[0].email}</span>}{e.reference_names && <span className="mt-1 block text-xs font-normal"><span className="text-muted-foreground">References:</span> {e.reference_names}</span>}</td>
+                    <td data-label="Players" className={STACK_CELL}>{e.players.map((p) => (
                       <span key={p.id} className="mb-1 block">{p.full_name}<span className="text-muted-foreground">{p.birth_date ? `, born ${p.birth_date}` : ""}{p.gender ? `, ${p.gender}` : ""}</span><PlayerDetails p={p} /><IdCheck p={p} /></span>
                     ))}</td>
-                    <td className={`p-3 font-medium ${TONE[e.status] ?? ""}`}>{e.status}{e.reason && <span className="block text-xs font-normal text-muted-foreground">{e.reason}</span>}</td>
+                    <td data-label="Status" className={`${STACK_CELL} font-medium ${TONE[e.status] ?? ""}`}>{e.status}{e.reason && <span className="block text-xs font-normal text-muted-foreground">{e.reason}</span>}</td>
                     {manage && (
-                      <td className="p-3">
+                      <td data-label="Payment" className={STACK_CELL}>
                         <ActionForm action={setPayment} className="flex gap-1"><input type="hidden" name="entry" value={e.id} />
                           <select name="payment" defaultValue={e.payment_status ?? "unpaid"} aria-label={`Payment for ${e.label}`} className={`h-8 rounded border bg-background px-1 text-xs font-semibold ${PAID_TONE[e.payment_status ?? "unpaid"] ?? ""}`}>
                             <option value="unpaid">Unpaid</option><option value="paid">Paid</option><option value="waived">Waived</option>
@@ -122,21 +123,21 @@ async function CategoryAdmin({ params }: { params: PageProps<"/staff/tournaments
                         {e.payment_note && <span className="mt-0.5 block text-xs text-muted-foreground">{e.payment_note}</span>}
                       </td>
                     )}
-                    <td className="p-3">
+                    <td data-label="Seed" className={STACK_CELL}>
                       {manage && c.draw_status === "none" && e.status !== "rejected" && e.status !== "withdrawn" ? (
                         <ActionForm action={setSeed} className="flex gap-1"><input type="hidden" name="entry" value={e.id} /><input type="hidden" name="version" value={e.version} />
                           <input name="seed" type="number" min={1} max={256} defaultValue={e.seed ?? ""} aria-label={`Seed for ${e.label}`} className="h-8 w-16 rounded border px-2" />
                           <Button size="sm" variant="outline" type="submit">Set</Button></ActionForm>
                       ) : e.seed ?? ""}
                     </td>
-                    <td className="p-3">
+                    <td data-label="Arrived" className={STACK_CELL}>
                       {e.status === "approved" && (
                         <ActionForm action={checkIn}><input type="hidden" name="entry" value={e.id} /><input type="hidden" name="arrived" value={e.checked_in_at ? "0" : "1"} />
                           <Button size="sm" variant={e.checked_in_at ? "secondary" : "outline"} type="submit">{e.checked_in_at ? "Arrived (undo)" : "Mark arrived"}</Button></ActionForm>
                       )}
                     </td>
                     {manage && (
-                      <td className="p-3">
+                      <td data-label="Decide" className={STACK_CELL}>
                         <div className="flex flex-wrap gap-1">
                           {c.draw_status === "none" && e.status !== "approved" && (
                             <ActionForm action={decide}><DecideFields e={e} t={t.name} c={c.name} /><input type="hidden" name="status" value="approved" />

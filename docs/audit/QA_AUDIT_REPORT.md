@@ -28,11 +28,11 @@ Skill: the `ponytail` skill was available and was followed (smallest correct fix
 - **Roles:** admin, coach, organizer, umpire (staff accounts), plus the public. There are no player accounts or scorekeeper role, by design.
 - **Formats:** knockout, round robin, groups then knockout. There is no double elimination or Swiss.
 - **Payments:** manual proof of payment, marked by staff. There is no gateway or refund feature.
-- **Bugs found:** 19 issues (0 critical, 0 high, 7 medium, 12 low). See BUG_TRACKER.
+- **Bugs found:** 23 issues (0 critical, 1 high, 8 medium, 14 low). The high one is Match Control slowing down with hundreds of matches, found in the signed-in review. See BUG_TRACKER.
 
 ## Outcome
 
-- **Fixed and verified:** 13 issues, including:
+- **Fixed and verified:** 17 issues, including:
   - the broken registration grouping;
   - the open redirect;
   - group corrections after the knockout;
@@ -42,10 +42,13 @@ Skill: the `ponytail` skill was available and was followed (smallest correct fix
   - layout shift;
   - SEO files;
   - the scorer interval prompt;
-  - the standings tie highlight.
+  - the standings tie highlight;
+  - Match Control speed;
+  - staff tables on phones;
+  - a branded not-found page.
 - **Open:** 6 low items, plus the per-IP registration limit.
 - **Tests now:** 290 DB checks (+8), plus all other suites. All pass.
-- **Blocked:** live browser run-through with test accounts, backup restore, load testing (each needs your access or a staging project).
+- **Blocked:** backup restore and load testing (each needs your access or a staging project). The staff screens were reviewed signed in by the owner.
 
 ## Event-day checklist
 

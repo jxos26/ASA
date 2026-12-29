@@ -67,12 +67,12 @@ Date: 29 December 2026. Site: Arimao Sports Academy (Next.js 16, Tailwind 4, sha
 | Interface | Before and after | Status |
 |---|---|---|
 | Tournament listing and details | `before/tournaments-*.png`, `before/t-open-*.png`, `after/t-open-*.png`, `after/categories-phone.png`, `after/register-*-phone.png` | Done |
-| Admin dashboard | Changes reviewed in code (no visual change this round) | Blocked: needs a signed-in screenshot |
-| Tournament management and bracket | Group-correction confirm box added in Match Control | Blocked: needs a signed-in screenshot |
-| Staff management and assignments | No change this round | Blocked: needs a signed-in screenshot |
-| Referee and live scoring | Interval banner added | Blocked: needs an assigned match on a test account |
+| Admin dashboard | Captured signed in, at 1440 and 390 px. Phone number cards made compact | Done |
+| Tournament management and bracket | Captured. Match Control was very heavy (B20): filter and 25-row cap added. The category page stacks into cards on phones. The management page has no sideways scrolling | Done |
+| Staff management and assignments | Captured. The Team page on phones hid the role buttons: it now stacks into cards | Done |
+| Referee and live scoring | My matches captured (empty state is clear). The scorer opens only for the assigned umpire, so the interval banner was not seen live. The unknown-match page is now branded | Partial |
 
-To unblock: open the site in the test browser, sign in yourself (I never handle the password), then I can capture these four screens at phone and desktop sizes.
+Captured on 29 December 2026 with the administrator signed in (by the owner) in a test browser. I only viewed pages: nothing was saved, approved or scored. A leftover "Make the knockout now?" confirmation was dismissed, not accepted.
 
 ## Priorities
 

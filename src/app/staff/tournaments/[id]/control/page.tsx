@@ -22,6 +22,7 @@ export const metadata: Metadata = { title: "Match Control" };
 type Umpire = { user_id: string; email: string; role: string };
 type Ctx = { labels: Record<string, string>; umpires: Umpire[]; courts: string[]; who: Map<string, string> };
 
+const SHOW = 25;
 const name = (labels: Record<string, string>, id: string | null) => (id ? labels[id] ?? "Withdrawn" : "To be decided");
 const hidden = (m: Match) => <><input type="hidden" name="match" value={m.id} /><input type="hidden" name="version" value={m.version} /></>;
 
@@ -170,7 +171,7 @@ function Row({ x, ctx }: { x: CourtMatch; ctx: Ctx }) {
   );
 }
 
-async function Control({ params }: { params: PageProps<"/staff/tournaments/[id]/control">["params"] }) {
+async function Control({ params, searchParams }: PageProps<"/staff/tournaments/[id]/control">) {
   const { id } = await params;
   await requireStaff(`/staff/tournaments/${id}/control`);
   const db = await asa();
@@ -190,6 +191,17 @@ async function Control({ params }: { params: PageProps<"/staff/tournaments/[id]/
   const done = all.filter((x) => x.m.status === "finished").sort((a, b) => (b.m.finished_at ?? "").localeCompare(a.m.finished_at ?? ""));
   const list = "divide-y rounded-lg border bg-card";
   const notDone = all.filter((x) => x.m.status === "pending" || x.m.status === "ready");
+  // the long lists: filtered by category or player, and only the first SHOW rows unless "all" (hundreds of forms make the page slow)
+  const sp = await searchParams;
+  const fc = typeof sp.c === "string" ? sp.c : "", q = (typeof sp.q === "string" ? sp.q : "").trim().toLowerCase(), every = sp.all === "1";
+  const pick = (xs: CourtMatch[]) => xs.filter((x) => (!fc || x.m.category_id === fc)
+    && (!q || `${name(ctx.labels, x.m.entry1_id)} ${name(ctx.labels, x.m.entry2_id)}`.toLowerCase().includes(q)));
+  const cut = (xs: CourtMatch[]) => (every ? xs : xs.slice(0, SHOW));
+  const [readyF, waitingF, doneF] = [pick(ready), pick(waiting), pick(done)];
+  const filtered = !!(fc || q);
+  const more = (n: number) => !every && n > SHOW && (
+    <p className="p-3 text-sm text-muted-foreground">Showing {SHOW} of {n}. Filter by category or player above, or <Link className="text-asa-link underline" href={`?${new URLSearchParams({ ...(fc ? { c: fc } : {}), ...(q ? { q } : {}), all: "1" })}`}>show all {n}</Link> (slower).</p>
+  );
 
   return (
     <div className="space-y-8">
@@ -243,27 +255,46 @@ async function Control({ params }: { params: PageProps<"/staff/tournaments/[id]/
         </section>
       )}
 
-      {ready.length > 0 && (
+      {all.length > SHOW && (
+        <form className="flex flex-wrap items-end gap-2 rounded-lg border bg-card p-3 text-sm" role="search" aria-label="Filter the match lists">
+          <label className="grid gap-1"><span className="font-medium">Category</span>
+            <select name="c" defaultValue={fc} className="h-9 rounded-md border bg-background px-2">
+              <option value="">All categories</option>
+              {view.categories.map((v) => <option key={v.category.id} value={v.category.id}>{v.category.name}</option>)}
+            </select>
+          </label>
+          <label className="grid gap-1"><span className="font-medium">Player</span>
+            <input name="q" defaultValue={q} placeholder="Name" className="h-9 w-44 rounded-md border bg-background px-2" />
+          </label>
+          <Button type="submit" size="sm" className="h-9">Filter</Button>
+          {filtered && <Link href="?" className="py-2 text-asa-link underline">Clear</Link>}
+        </form>
+      )}
+      {filtered && !readyF.length && !waitingF.length && !doneF.length && <p className="rounded-lg border bg-card p-4 text-muted-foreground">No matches for this filter.</p>}
+
+      {readyF.length > 0 && (
         <section aria-labelledby="ready-h">
-          <h2 id="ready-h" className="mb-1 text-xl font-bold">Ready to play ({ready.length})</h2>
+          <h2 id="ready-h" className="mb-1 text-xl font-bold">Ready to play ({readyF.length}{filtered ? ` of ${ready.length}` : ""})</h2>
           <p className="mb-3 text-sm text-muted-foreground">Both sides are known. Choose a court, a start time and an umpire, then Save. The umpire sees it under My matches.</p>
-          <ul className={list}>{ready.map((x) => <Row key={x.m.id} x={x} ctx={ctx} />)}</ul>
+          <ul className={list}>{cut(readyF).map((x) => <Row key={x.m.id} x={x} ctx={ctx} />)}</ul>
+          {more(readyF.length)}
         </section>
       )}
 
-      {waiting.length > 0 && (
+      {waitingF.length > 0 && (
         <details className="rounded-lg border bg-card">
-          <summary className="cursor-pointer p-4 font-semibold">Waiting for players ({waiting.length})</summary>
+          <summary className="cursor-pointer p-4 font-semibold">Waiting for players ({waitingF.length})</summary>
           <p className="px-4 pb-2 text-sm text-muted-foreground">These start when earlier matches finish. You can already give them a court.</p>
-          <ul className="divide-y border-t">{waiting.map((x) => <Row key={x.m.id} x={x} ctx={ctx} />)}</ul>
+          <ul className="divide-y border-t">{cut(waitingF).map((x) => <Row key={x.m.id} x={x} ctx={ctx} />)}</ul>
+          {more(waitingF.length)}
         </details>
       )}
 
-      {done.length > 0 && (
+      {doneF.length > 0 && (
         <details className="rounded-lg border bg-card">
-          <summary className="cursor-pointer p-4 font-semibold">Finished ({done.length})</summary>
+          <summary className="cursor-pointer p-4 font-semibold">Finished ({doneF.length})</summary>
           <ul className="divide-y border-t">
-            {done.map((x) => (
+            {cut(doneF).map((x) => (
               <li key={x.m.id} data-match={x.m.id} className="grid gap-3 p-4 lg:grid-cols-[minmax(14rem,1fr)_minmax(0,2fr)] lg:items-start">
                 <Sides x={x} labels={ctx.labels} />
                 <details className="text-sm"><summary className="cursor-pointer text-asa-link">Correct this result</summary>
@@ -303,6 +334,6 @@ async function Control({ params }: { params: PageProps<"/staff/tournaments/[id]/
   );
 }
 
-export default function ControlPage({ params }: PageProps<"/staff/tournaments/[id]/control">) {
-  return <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}><Control params={params} /></Suspense>;
+export default function ControlPage(props: PageProps<"/staff/tournaments/[id]/control">) {
+  return <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}><Control {...props} /></Suspense>;
 }
