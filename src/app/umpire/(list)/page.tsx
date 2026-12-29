@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Button } from "@/components/ui/button";
-import { signOut } from "@/app/(site)/sign-in/actions";
-import { matchLabel, myMatches } from "./data";
+import { matchLabel, myMatches } from "../data";
 
 export const metadata: Metadata = { title: "My matches" };
 
@@ -35,16 +33,11 @@ async function MatchList() {
 
 export default function UmpirePage() {
   return (
-    <main className="mx-auto w-full max-w-xl flex-1 px-4 py-6">
-      <header className="mb-5 flex items-baseline justify-between gap-4">
-        <h1 className="text-3xl font-bold [font-stretch:85%]">My matches</h1>
-        <form action={signOut}>
-          <Button variant="ghost" size="sm" type="submit">Sign out</Button>
-        </form>
-      </header>
+    <div className="max-w-xl">
+      <h1 className="mb-5 text-3xl font-extrabold [font-stretch:85%]">My matches</h1>
       <Suspense fallback={<p className="text-muted-foreground">Loading your matches…</p>}>
         <MatchList />
       </Suspense>
-    </main>
+    </div>
   );
 }
