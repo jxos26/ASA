@@ -9,6 +9,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.arimaosportsacademy.com"),   // full links for shared previews
   title: { default: "Arimao Sports Academy", template: "%s · ASA" },
   description: "Badminton tournaments, results and live scores from Arimao Sports Academy.",
+  openGraph: { siteName: "Arimao Sports Academy", type: "website", locale: "en_PH" },   // Facebook and Messenger link cards
 };
 
 export const viewport: Viewport = { themeColor: "#060642" };

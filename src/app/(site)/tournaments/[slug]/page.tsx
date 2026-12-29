@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: PageProps<"/tournaments/[slug
   if (!t) return { title: "Tournament" };
   const description = [t.ends_on && t.ends_on !== t.starts_on ? dateRange(t.starts_on, t.ends_on) : longDay(t.starts_on), t.venue].filter(Boolean).join(", ");
   const poster = posterUrl(t.poster_path);
-  return { title: t.name, description, openGraph: { title: t.name, description, ...(poster && { images: [poster] }) } };
+  return { title: t.name, description, openGraph: { title: t.name, description, siteName: "Arimao Sports Academy", type: "website", locale: "en_PH", url: `/tournaments/${t.slug}`, ...(poster && { images: [poster] }) } };
 }
 
 async function Tournament({ params, searchParams }: PageProps<"/tournaments/[slug]">) {
