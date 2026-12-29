@@ -56,6 +56,8 @@ async function Manage({ params }: { params: PageProps<"/staff/tournaments/[id]">
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href={`/staff/tournaments/${id}/control`} className={buttonVariants()}>Match Control</Link>
+          {manage && <a href="#petitions" className={buttonVariants({ variant: petitions.some((p) => p.status === "open") ? "destructive" : "outline" })}>
+            Petitions{petitions.some((p) => p.status === "open") ? ` (${petitions.filter((p) => p.status === "open").length} open)` : ""}</a>}
           {shown && <Link href={`/tournaments/${t.slug}`} className={buttonVariants({ variant: "outline" })}>Public page</Link>}
           {shown && <Link href={`/tv/${t.slug}`} className={buttonVariants({ variant: "outline" })}>TV board</Link>}
         </div>
@@ -107,7 +109,7 @@ async function Manage({ params }: { params: PageProps<"/staff/tournaments/[id]">
       </section>
 
       {manage && (
-        <section>
+        <section id="petitions" className="scroll-mt-4">
           <h2 className="mb-1 text-xl font-bold">Petitions{petitions.some((p) => p.status === "open") ? ` (${petitions.filter((p) => p.status === "open").length} open)` : ""}</h2>
           <p className="mb-3 text-sm text-muted-foreground">Players file these from the public tournament page{t.petition_closes_at ? ` until ${moment(t.petition_closes_at)}` : " (set a petition deadline below)"}. Only organizers see them.</p>
           {petitions.length ? (
