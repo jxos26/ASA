@@ -63,3 +63,13 @@ export function autoSchedule(matches: PlanMatch[], slots: Slot[], courts: string
 
 /** The slot a stored start time falls in (for keeping matches that are already scheduled), or -1. */
 export const slotAt = (slots: Slot[], at: string | null) => (at ? slots.findIndex((s) => s.at === new Date(at).toISOString()) : -1);
+
+/** The official guidelines (VII-B, VII-E): for a doubles category with this many pairs, how many groups and how many go
+ *  through from each. null = not in the guidelines' table (the committee decides). */
+export function rulebookGroups(pairs: number): { groups: number; advance: number } | null {
+  if (pairs === 3) return { groups: 1, advance: 2 };                       // one group, top 2 play the final
+  if (pairs >= 7 && pairs <= 8) return { groups: 2, advance: 2 };          // top 2 each: semifinals
+  if (pairs >= 9 && pairs <= 12) return { groups: 3, advance: 2 };         // six qualifiers: two best winners skip the quarterfinals
+  if (pairs >= 13 && pairs <= 16) return { groups: 4, advance: 1 };        // group winners: semifinals
+  return null;
+}

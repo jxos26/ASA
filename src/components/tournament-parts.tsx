@@ -1,7 +1,8 @@
-import { Medal, Search, Trophy } from "lucide-react";
+import { Search, Trophy } from "lucide-react";
 import Link from "next/link";
 import { splitCategory } from "@/lib/format";
 import type { Registered, TournamentData } from "@/lib/tournament-page";
+import type { Match } from "@/lib/types";
 import type { CategoryView, Podium as PodiumRow } from "@/lib/view";
 
 /** The tabs of a tournament: overview, schedule, find a player, live scores. */
@@ -146,31 +147,42 @@ export function ScheduleRow({ m, cat, round, labels, time, highlight }: {
   );
 }
 
-function PodiumCard({ rows, title, big = false, medal = "" }: { rows: PodiumRow[]; title: string; big?: boolean; medal?: string }) {
-  if (!rows.length) return <div className="hidden md:block" />;
-  return (
-    <div className={`flex flex-col items-center gap-2 rounded-2xl border p-5 text-center ${big ? "border-asa-yellow/60 bg-asa-yellow/10 md:-mt-4 md:py-8" : "bg-card"}`}>
-      <span className={`grid place-items-center rounded-full ${big ? "size-16 bg-asa-yellow text-asa-navy" : `size-12 ${medal}`}`}>
-        {big ? <Trophy aria-hidden className="size-8" /> : <Medal aria-hidden className="size-6" />}
-      </span>
-      <span className={`text-xs font-bold ${big ? "text-asa-yellow" : "text-muted-foreground"}`}>{title}</span>
-      {rows.map((r) => <span key={r.entry_id} className={`leading-tight font-extrabold [font-stretch:85%] ${big ? "text-2xl" : "text-lg"}`}>{r.label}</span>)}
-    </div>
-  );
-}
-
-/** Official results: the champion in the middle, runner-up and semifinalists beside. */
-export function Podium({ podium }: { podium: PodiumRow[] }) {
+/** Final standings: the champion (with how the final was won), the runner-up, then joint third. The guidelines rank both
+ *  semifinal losers third together (no third-place match). */
+export function Podium({ podium, final }: { podium: PodiumRow[]; final?: Match }) {
   if (!podium.length) return null;
-  const third = podium.filter((p) => p.place >= 3);
+  const champ = podium.filter((p) => p.place === 1), second = podium.filter((p) => p.place === 2), third = podium.filter((p) => p.place >= 3);
+  // the final's score, winner first: "31-23" (or "21-15, 21-18" with several games)
+  const won = final?.status === "finished" && final.outcome === "played" && final.winner_slot
+    ? final.games.map((g) => (final.winner_slot === 1 ? g : [g[1], g[0]]).join("-")).join(", ") : null;
+  const rest = [
+    { n: 2, title: "Runner-up", rows: second, tone: "bg-[#C9CED8] text-asa-navy" },
+    { n: 3, title: third.length > 1 ? "Joint third" : "Third place", rows: third, tone: "bg-[#CD7F32] text-white" },
+  ].filter((x) => x.rows.length);
   return (
-    <section aria-label="Official results" className="rounded-2xl border bg-card/40 p-5">
-      <h3 className="mb-5 text-center text-2xl font-extrabold [font-stretch:80%]">Official results</h3>
-      <div className="grid items-end gap-3 md:grid-cols-3">
-        <PodiumCard rows={podium.filter((p) => p.place === 2)} title="Runner-up" medal="bg-white/15 text-white" />
-        <PodiumCard rows={podium.filter((p) => p.place === 1)} title="Champion" big />
-        <PodiumCard rows={third} title={third.length > 1 ? "Semifinalists" : "Third place"} medal="bg-[#CD7F32]/30 text-[#F0B27A]" />
-      </div>
+    <section aria-labelledby="standings-h" className="overflow-hidden rounded-2xl border bg-card">
+      <h3 id="standings-h" className="px-5 pt-4 pb-3 text-sm font-semibold text-muted-foreground">Final standings</h3>
+      {champ.map((r) => (
+        <div key={r.entry_id} className="flex items-center gap-4 bg-asa-yellow px-5 py-4 text-asa-navy">
+          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-asa-navy text-asa-yellow"><Trophy aria-hidden className="size-6" /></span>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">Champion</p>
+            <p className="text-2xl leading-tight font-extrabold [font-stretch:85%] md:text-3xl">{r.label}</p>
+            {won && <p className="text-sm font-medium">Won the final {won}</p>}
+          </div>
+        </div>
+      ))}
+      <ol className="divide-y">
+        {rest.map((x) => (
+          <li key={x.n} className="flex items-start gap-4 px-5 py-3.5">
+            <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-full text-base font-extrabold tabular-nums ${x.tone}`}>{x.n}</span>
+            <div className="min-w-0">
+              <p className="text-sm text-muted-foreground">{x.title}</p>
+              <div className="space-y-1.5">{x.rows.map((r) => <p key={r.entry_id} className="text-lg leading-snug font-bold [font-stretch:90%]">{r.label}</p>)}</div>
+            </div>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }

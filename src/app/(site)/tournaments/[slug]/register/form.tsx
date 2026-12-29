@@ -158,6 +158,10 @@ export function RegisterForm({ categories, photo, siteKey, fee, payment, qr }: {
             <input type="checkbox" name="consent" required className="mt-1 size-4" />
             <span>I agree that ASA keeps these details to run the tournament, as described in the <Link href="/privacy" className="text-asa-link underline">privacy notice</Link>, and deletes the photos and proof of payment after the event.</span>
           </label>
+          <label className="flex items-start gap-3 text-sm">
+            <input type="checkbox" name="media" required className="mt-1 size-4" />
+            <span><span className="font-semibold">Photo and video consent:</span> I agree that ASA may take photos and videos at the tournament and publish them, with the players&apos; names, on ASA&apos;s Facebook page and website, for documentation, announcements and future tournament publications. For players under 18, a parent or guardian gives this consent.</span>
+          </label>
           {siteKey && (<><Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer /><div className="cf-turnstile" data-sitekey={siteKey} /></>)}
           {(sizeError || state.error) && <p role="alert" className="text-destructive">{sizeError || state.error}</p>}
           <Button type="submit" disabled={pending} className="h-12 text-base">{pending ? "Sending…" : "Register"}</Button>

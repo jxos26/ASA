@@ -1,6 +1,6 @@
 // The auto-schedule (src/lib/schedule.ts): rest, knockout order, people in two categories, and what does not fit.
 import assert from 'node:assert/strict';
-import { autoSchedule, slotsOf, type PlanMatch } from '../src/lib/schedule.ts';
+import { autoSchedule, rulebookGroups, slotsOf, type PlanMatch } from '../src/lib/schedule.ts';
 
 const slots = slotsOf([{ date: '2027-02-06', start: '08:00', end: '10:00' }, { date: '2027-02-07', start: '08:00', end: '09:00' }], 30);
 assert.equal(slots.length, 6, '4 slots on day 1 (8:00-10:00), 2 on day 2');
@@ -50,5 +50,15 @@ assert.equal(kept.plan[0].at, slots[1].at, 'it takes the next free slot on court
 // re-run mid-tournament: slots already gone are never used for new matches
 const later = autoSchedule([M('n1', 2, ['g', 'h'])], slots, ['1'], slots[2].at);
 assert.equal(later.plan[0].at, slots[3].at, 'the first slot after now, not 08:00 that morning');
+
+// the guidelines' doubles table (VII-B, VII-E)
+assert.deepEqual(rulebookGroups(3), { groups: 1, advance: 2 }, '3 pairs: one group, top 2 to the final');
+assert.deepEqual(rulebookGroups(8), { groups: 2, advance: 2 }, '7-8 pairs: 2 groups, top 2');
+assert.deepEqual(rulebookGroups(9), { groups: 3, advance: 2 }, '9-11 pairs: 3 groups, top 2');
+assert.deepEqual(rulebookGroups(12), { groups: 3, advance: 2 }, '12 pairs: 3 groups of 4, top 2');
+assert.deepEqual(rulebookGroups(13), { groups: 4, advance: 1 }, '13-15 pairs: 4 groups, winners');
+assert.deepEqual(rulebookGroups(16), { groups: 4, advance: 1 }, '16 pairs: 4 groups of 4, winners');
+assert.equal(rulebookGroups(5), null, '5 pairs is not in the table');
+assert.equal(rulebookGroups(17), null, '17 pairs is not in the table');
 
 console.log('auto-schedule: all checks passed');

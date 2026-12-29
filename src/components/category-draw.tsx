@@ -36,7 +36,7 @@ export function CategoryDraw({ v, labels, podium = true }: { v: CategoryView; la
       {groupMatches.length > 0 && (
         <details className="rounded-md border bg-card p-3" open={v.category.format === "round_robin"}>
           <summary className="cursor-pointer font-semibold">{v.category.format === "groups_knockout" ? "Group matches" : "All matches"} ({groupMatches.length})</summary>
-          <div className="mt-3 grid gap-2 md:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-3 grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-3">
             {groupMatches.map((m) => <MatchLine key={m.id} m={m} labels={labels} lastRound={v.lastRound} />)}
           </div>
         </details>

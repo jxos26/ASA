@@ -138,7 +138,7 @@ async function Tournament({ params, searchParams }: PageProps<"/tournaments/[slu
             </div>
             {v.category.draw_status === "published" ? (
               <>
-                <Podium podium={v.podium} />
+                <Podium podium={v.podium} final={v.matches.find((m) => m.kind === "knockout" && m.round === v.lastRound)} />
                 <CategoryDraw v={v} labels={labels} podium={false} />
               </>
             ) : (
@@ -173,7 +173,12 @@ async function Tournament({ params, searchParams }: PageProps<"/tournaments/[slu
         {t.description && (
           <section aria-labelledby="about-h" className="rounded-xl border bg-card p-6 md:p-8">
             <h2 id="about-h" className="mb-3 text-3xl font-extrabold uppercase [font-stretch:75%]">About this tournament</h2>
-            <p className="max-w-3xl whitespace-pre-line text-white/85">{t.description}</p>
+            {/* long web addresses wrap instead of widening the page, and open as links */}
+            <p className="max-w-3xl whitespace-pre-line text-white/85 [overflow-wrap:anywhere]">
+              {t.description.split(/(https?:\/\/\S+)/).map((part, i) => (i % 2
+                ? <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="text-asa-link underline underline-offset-2">{part}</a>
+                : part))}
+            </p>
           </section>
         )}
       </div>

@@ -9,6 +9,7 @@ import { Choice, Field } from "@/components/field";
 import { CategoryForm } from "@/components/staff/category-form";
 import { Button } from "@/components/ui/button";
 import { asa } from "@/lib/asa";
+import { rulebookGroups } from "@/lib/schedule";
 import { STACK_CELL } from "@/lib/utils";
 import { categoryFacts, FORMAT_LABEL } from "@/lib/format";
 import { TOURNAMENT_COLUMNS } from "@/lib/public";
@@ -196,6 +197,17 @@ async function CategoryAdmin({ params }: { params: PageProps<"/staff/tournaments
         <h2 className="mb-3 text-xl font-bold">Draw</h2>
         {manage && (
           <div className="mb-5 flex flex-wrap items-start gap-3">
+            {c.draw_status === "none" && c.discipline === "doubles" && c.format === "groups_knockout" && (() => {
+              // the guidelines' table for this many approved pairs, next to what the category is set to
+              const rule = rulebookGroups(approved.length), same = rule && rule.groups === c.group_count && rule.advance === c.advance;
+              return (
+                <p className={`basis-full rounded-lg border p-3 text-sm ${same ? "border-asa-ok/40 bg-asa-ok/5" : "border-asa-warn/50 bg-asa-warn/10"}`}>
+                  {rule ? <>Guidelines for {approved.length} approved pairs: <b>{rule.groups} {rule.groups === 1 ? "group" : "groups"}, top {rule.advance} go through</b>.{" "}
+                    {same ? "This category is set that way." : <>This category is set to {c.group_count} groups, top {c.advance}: change <b>Groups</b> and <b>Go through per group</b> in Category settings below before making the draw.</>}</>
+                    : <>{approved.length} approved pairs is not in the guidelines&apos; table (3, or 7 to 16 pairs): the committee decides the groups (VII-B). Now set to {c.group_count} groups, top {c.advance}.</>}
+                </p>
+              );
+            })()}
             {c.draw_status === "none" && step("generate", "Make the draw")}
             {c.draw_status === "draft" && step("publish", "Publish the draw")}
             {c.draw_status === "draft" && step("clear", "Throw away the draft", "outline", "Throw away this draft draw?")}

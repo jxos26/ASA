@@ -26,6 +26,7 @@ const Form = z.object({
   reference_names: z.string().trim().min(3, "Add reference names for validation (people or coaches who know the players).").max(500),
   payment_note: z.string().trim().max(300),
   consent: z.literal("on", "Please agree to how we use your details."),
+  media: z.literal("on", "Please agree to the photo and video consent (tournament guidelines, section XIV)."),
 });
 
 export type RegisterState = ActionState & { done?: boolean };
