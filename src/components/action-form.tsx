@@ -15,7 +15,7 @@ export function ActionForm({ action, children, className, confirm, keep }: { act
   return (
     <form action={run} className={className} onSubmit={(e) => {
       if (confirm && !window.confirm(confirm)) return e.preventDefault();
-      if (keep) { e.preventDefault(); const fd = new FormData(e.currentTarget); startTransition(() => run(fd)); }
+      if (keep) { e.preventDefault(); const fd = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter); startTransition(() => run(fd)); }
     }}>
       <fieldset disabled={pending} className="contents">
         {children}

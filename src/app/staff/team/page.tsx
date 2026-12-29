@@ -30,12 +30,17 @@ async function Team() {
               <td className={`p-3 ${p.status === "approved" ? "text-asa-ok" : p.status === "pending" ? "text-asa-warn" : "text-destructive"}`}>{p.status === "approved" ? p.role : p.status}</td>
               <td className="p-3">
                 {p.user_id === me.id ? <span className="text-muted-foreground">You</span> : (
-                  <ActionForm action={decideStaff} className="flex flex-wrap items-end gap-2">
+                  <ActionForm action={decideStaff} keep className="flex flex-wrap items-end gap-2">
                     <input type="hidden" name="user" value={p.user_id} />
                     <Choice label="Role" name="role" defaultValue={p.status === "approved" ? p.role : p.asked_role}
                       options={me.role === "admin" ? ROLES : ROLES.filter(([r]) => r === "umpire" || r === "organizer")} />
-                    <Button size="sm" type="submit" name="status" value="approved">Approve</Button>
-                    <Button size="sm" variant="outline" type="submit" name="status" value="rejected">Turn down</Button>
+                    {p.status === "approved" ? (<>
+                      <Button size="sm" type="submit" name="status" value="approved">Save role</Button>
+                      <Button size="sm" variant="outline" type="submit" name="status" value="rejected">Remove</Button>
+                    </>) : (<>
+                      <Button size="sm" type="submit" name="status" value="approved">Approve</Button>
+                      {p.status === "pending" && <Button size="sm" variant="outline" type="submit" name="status" value="rejected">Turn down</Button>}
+                    </>)}
                   </ActionForm>
                 )}
               </td>
