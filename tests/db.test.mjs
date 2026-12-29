@@ -423,6 +423,14 @@ section('registration details: address, Facebook, player photo, references and p
   ok((await rows(ORG2, 'asa.entries_to_decide')).every(x => x.tournament_id !== T), 'and other organizers do not see them');
   await refused(async () => rows(null, 'asa.staff_dashboard'), /permission denied/, 'the public cannot see the dashboard');
 
+  section('categories: a minimum number of entries and benchmark players, both shown to players');
+  const MC = await cat({ name: 'Level G Test Doubles', discipline: 'doubles', gender: 'men', capacity: 16, min_entries: 12, benchmark: ' Juan Cruz\nPedro Reyes ' });
+  const [mc] = await sys('select min_entries, benchmark from asa.categories where id = $1', [MC]);
+  ok(mc.min_entries === 12 && mc.benchmark === 'Juan Cruz\nPedro Reyes', 'a new category keeps its minimum and benchmark players', mc);
+  await refused(async () => call(ORG, 'asa.save_category', T, MC, { capacity: 10, min_entries: 12 }, (await sys('select version from asa.categories where id = $1', [MC]))[0].version), /minimum cannot be more/, 'the minimum cannot be above the places');
+  await call(ORG, 'asa.save_category', T, MC, { benchmark: 'Ana Lim' }, (await sys('select version from asa.categories where id = $1', [MC]))[0].version);
+  ok((await sys('select benchmark from asa.categories where id = $1', [MC]))[0].benchmark === 'Ana Lim', 'benchmark players can be changed');
+
   section('the administrator deletes a test registration completely');
   const DC = await cat({ name: 'Delete Test Singles', discipline: 'singles', gender: 'men', capacity: 8 });
   const [d1] = await rows(ORG, 'asa.add_entry', DC, pl('Test Tess'));

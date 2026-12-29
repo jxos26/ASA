@@ -93,7 +93,7 @@ async function CategoryAdmin({ params }: { params: PageProps<"/staff/tournaments
       <div>
         <p className="text-sm text-muted-foreground"><Link href="/staff/tournaments" className="underline">Tournaments</Link> / <Link href={`/staff/tournaments/${id}`} className="underline">{t.name}</Link></p>
         <h1 className="text-3xl font-extrabold [font-stretch:85%]">{c.name}</h1>
-        <p className="text-muted-foreground">{categoryFacts(c)}. {FORMAT_LABEL[c.format]}{c.format === "groups_knockout" ? ` (${c.group_count} groups, top ${c.advance} go through)` : ""}. {approved.length} of {c.capacity} places.</p>
+        <p className="text-muted-foreground">{categoryFacts(c)}. {FORMAT_LABEL[c.format]}{c.format === "groups_knockout" ? ` (${c.group_count} groups, top ${c.advance} go through)` : ""}. {approved.length} of {c.capacity} places{c.min_entries ? `, at least ${c.min_entries} needed or it is dissolved` : ""}.</p>
       </div>
 
       <section>

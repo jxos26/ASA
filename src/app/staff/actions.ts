@@ -91,10 +91,10 @@ export async function setStatus(_p: ActionState, f: FormData): Promise<ActionSta
 // ---------------------------------------------------------------- categories
 export async function saveCategory(_p: ActionState, f: FormData): Promise<ActionState> {
   const id = opt(text(f, "id"));
-  const p: Record<string, unknown> = { name: text(f, "name"), requirements: text(f, "requirements") };
+  const p: Record<string, unknown> = { name: text(f, "name"), requirements: text(f, "requirements"), benchmark: text(f, "benchmark") };
   if (f.get("locked") !== "1") Object.assign(p, {
     discipline: text(f, "discipline"), gender: text(f, "gender"), level: text(f, "level"),
-    min_age: int(f, "min_age"), max_age: int(f, "max_age"), capacity: int(f, "capacity") ?? 16,
+    min_age: int(f, "min_age"), max_age: int(f, "max_age"), capacity: int(f, "capacity") ?? 16, min_entries: int(f, "min_entries"),
     format: text(f, "format"), group_count: int(f, "group_count") ?? 2, advance: int(f, "advance") ?? 2,
   });
   return done(await call("save_category", { p_tournament: text(f, "tournament"), p_id: id, p, p_version: id ? int(f, "version") : null }),

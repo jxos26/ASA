@@ -122,6 +122,19 @@ async function Tournament({ params, searchParams }: PageProps<"/tournaments/[slu
                 <ShuttleMark className="size-8 text-asa-yellow" />{v.category.name}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">{categoryFacts(v.category)}. {FORMAT_LABEL[v.category.format]}{v.category.requirements ? `. ${v.category.requirements}` : ""}</p>
+              {before && (
+                <p className="mt-2 text-sm">
+                  <span className="font-semibold">{mine.length} of {v.category.capacity} places taken.</span>
+                  {v.category.min_entries ? <> At least <span className="font-semibold">{v.category.min_entries} entries</span> are needed, or the category is dissolved.</> : null}
+                </p>
+              )}
+              {v.category.benchmark && (
+                <div className="mt-3 rounded-lg border bg-card p-4 text-sm">
+                  <p className="font-semibold">Benchmark players</p>
+                  <p className="mb-2 text-muted-foreground">The reference players for this level. If you play at their level or higher, this is not your category.</p>
+                  <ul className="list-disc space-y-0.5 pl-5">{v.category.benchmark.split("\n").map((b) => b.trim()).filter(Boolean).map((b) => <li key={b}>{b}</li>)}</ul>
+                </div>
+              )}
             </div>
             {v.category.draw_status === "published" ? (
               <>

@@ -39,7 +39,8 @@ async function Registration({ params }: { params: PageProps<"/tournaments/[slug]
           <RegisterForm photo={t.require_id_photo} fee={t.fee_note || undefined} payment={t.payment_info || undefined} qr={posterUrl(t.payment_qr_path) ?? undefined} siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || undefined}
             categories={cats.map((c) => {
               const { group, event } = split(c.name), year = Number((t.starts_on ?? "").slice(0, 4)) || new Date().getFullYear();
-              return { id: c.id, name: c.name, discipline: c.discipline, facts: categoryFacts(c), requirements: c.requirements, full: taken(c.id) >= c.capacity, event,
+              return { id: c.id, name: c.name, discipline: c.discipline, facts: categoryFacts(c) + (c.min_entries ? `. ${c.capacity} places; at least ${c.min_entries} entries are needed, or the category is dissolved` : ""),
+                requirements: [c.requirements, c.benchmark && `Benchmark players: ${c.benchmark.split("\n").map((b) => b.trim()).filter(Boolean).join("; ")}.`].filter(Boolean).join(" "), full: taken(c.id) >= c.capacity, event,
                 kind: c.max_age != null ? "age" as const : "level" as const,
                 group: c.max_age != null ? `${group} (born ${year - c.max_age} or later)` : group };
             })} />

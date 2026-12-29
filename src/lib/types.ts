@@ -12,7 +12,7 @@ export type Tournament = {
 export type Category = {
   id: string; tournament_id: string; name: string; discipline: "singles" | "doubles";
   gender: "men" | "women" | "mixed" | "open"; level: "novice" | "intermediate" | "advanced" | "open";
-  min_age: number | null; max_age: number | null; capacity: number;
+  min_age: number | null; max_age: number | null; capacity: number; min_entries: number | null; benchmark: string;
   format: "single_elimination" | "round_robin" | "groups_knockout"; group_count: number; advance: number;
   rules: Rules | null; requirements: string; draw_status: "none" | "draft" | "published"; sort: number; version: number;
 };

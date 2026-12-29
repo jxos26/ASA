@@ -78,7 +78,7 @@ export function CategoryGrid({ slug, categories, registered, selected, before }:
               className={`flex h-full flex-col gap-1 rounded-lg border p-3 transition-colors ${on ? "border-asa-yellow bg-asa-yellow/10" : "bg-card hover:border-white/40"}`}>
               <span className="leading-tight font-bold [font-stretch:85%]">{c.name}</span>
               <span className="text-xs text-muted-foreground">
-                {before ? `${n} of ${c.capacity} places` : ms.length ? `${played} of ${ms.length} matches played, ${n} entries` : `${n} entries, draw coming`}
+                {before ? `${n} of ${c.capacity} places${c.min_entries ? `, needs ${c.min_entries}` : ""}` : ms.length ? `${played} of ${ms.length} matches played, ${n} entries` : `${n} entries, draw coming`}
               </span>
               {champ && <span className="mt-1 flex items-center gap-1 text-xs font-semibold text-asa-yellow"><Trophy aria-hidden className="size-3.5" />{champ.label}</span>}
             </Link>
