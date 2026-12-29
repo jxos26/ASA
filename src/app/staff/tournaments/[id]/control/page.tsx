@@ -115,7 +115,7 @@ function SchedulePanel({ t, scheduled, open }: { t: Tournament; scheduled: numbe
 /** Court, start time and umpire for one match, saved together. */
 function Plan({ m, ctx }: { m: Match; ctx: Ctx }) {
   return (
-    <ActionForm action={planMatch} className="flex flex-wrap items-end gap-2">
+    <ActionForm action={planMatch} keep className="flex flex-wrap items-end gap-2">
       {hidden(m)}
       <input type="hidden" name="was_court" value={m.court ?? ""} /><input type="hidden" name="was_at" value={localInput(m.scheduled_at)} />
       <input type="hidden" name="was_umpire" value={m.umpire_id ?? ""} />
