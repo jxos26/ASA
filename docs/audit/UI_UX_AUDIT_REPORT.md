@@ -1,6 +1,6 @@
 # UI/UX audit report
 
-Date: 29 December 2026. Site: Arimao Sports Academy (Next.js 16, Tailwind 4, shadcn). Brand kept as is: navy `#060642`, yellow, red, blue, green, purple; Archivo condensed headings; the court-floor banner. The full technical audit is in [AUDIT_REPORT.md](AUDIT_REPORT.md).
+Date: 29 December 2026. Site: Arimao Sports Academy (Next.js 16, Tailwind 4, shadcn). Brand kept as is: navy `#060642`, yellow, red, blue, green, purple; Archivo condensed headings; the court-floor banner. The technical audit is in [QA_AUDIT_REPORT.md](QA_AUDIT_REPORT.md).
 
 ## How it was checked
 
@@ -48,9 +48,10 @@ Date: 29 December 2026. Site: Arimao Sports Academy (Next.js 16, Tailwind 4, sha
 | U7 | Low (copy) | Category page | "If you play at their level or higher, this is not your category" ruled out the benchmark players themselves. | **Fixed**: "above their level" |
 | U8 | Low (SEO) | Site | No `robots.txt` or sitemap (both 404). | **Fixed**: robots keeps out staff and umpire pages; the sitemap lists public tournaments |
 | U9 | Medium (mobile) | Page banners | About 250 px of empty navy above the heading on phones (`PageHead`, a deliberate earlier choice). | **Open**: suggest a 360 px minimum on phones; your call |
-| U10 | Medium | Tournament page, phones | 32 category cards in one long list. | **Open**: suggest grouping under "Age groups" and "Levels" headings, like the registration form already does |
-| U11 | Low | Group standings | The "going through" highlight marks every team tied at the cut, and withdrawn teams. | **Open** |
-| U12 | Low | Scorer | No prompt at the interval (11 points) or the end change in the deciding game. | **Open**: small addition |
+| U10 | Medium | Tournament page, phones | 32 category cards in one long list. | **Fixed**: grouped under U10, U12, …, Beginners, Level G, …, with short card names ("Boys' Singles") inside each group |
+| U11 | Low | Group standings | The "going through" highlight marked every team tied at the cut. | **Fixed**: a tie across the cut is not shaded, with a note "settled by seed, then by lot" |
+| U12 | Low | Scorer | No prompt at the interval (11 points) or the end change in the deciding game. | **Fixed**: a yellow banner when the leader first reaches 11, plus "Players change ends now" in the deciding game |
+| U15 | Medium | Registration form | Category lists grouped everything as "Other" (a broken pattern). | **Fixed**: U10 (born 2018 or later), …, Beginners, Level G, … (checked in a browser) |
 | U13 | Info | Players | There is no player account or player dashboard. Players register without an account, by design. "Find a player" serves as their match lookup. | By design |
 | U14 | Info | Staff | There is no separate scorekeeper role. The umpire scores. | By design |
 
@@ -61,6 +62,18 @@ Date: 29 December 2026. Site: Arimao Sports Academy (Next.js 16, Tailwind 4, sha
 - `tsc`, eslint and `next build` are clean. The tests pass (scoring, serve, schedule, 285 database checks).
 - Screenshots, before and after: `C:\Users\jexos\AppData\Local\Temp\claude\570f43f990be4cf0\faed4b9c-5ef0-4d8f-99dd-9b8b7f4cce07\scratchpad\ux\before` and `C:\Users\jexos\AppData\Local\Temp\claude\570f43f990be4cf0\faed4b9c-5ef0-4d8f-99dd-9b8b7f4cce07\scratchpad\ux\after`. This is a temporary folder. Copy them out if you want to keep them.
 
+## Before and after: the five key interfaces
+
+| Interface | Before and after | Status |
+|---|---|---|
+| Tournament listing and details | `before/tournaments-*.png`, `before/t-open-*.png`, `after/t-open-*.png`, `after/categories-phone.png`, `after/register-*-phone.png` | Done |
+| Admin dashboard | Changes reviewed in code (no visual change this round) | Blocked: needs a signed-in screenshot |
+| Tournament management and bracket | Group-correction confirm box added in Match Control | Blocked: needs a signed-in screenshot |
+| Staff management and assignments | No change this round | Blocked: needs a signed-in screenshot |
+| Referee and live scoring | Interval banner added | Blocked: needs an assigned match on a test account |
+
+To unblock: open the site in the test browser, sign in yourself (I never handle the password), then I can capture these four screens at phone and desktop sizes.
+
 ## Priorities
 
 | Priority | Area | Expected improvement | Status |
@@ -68,8 +81,8 @@ Date: 29 December 2026. Site: Arimao Sports Academy (Next.js 16, Tailwind 4, sha
 | Critical | Broken workflows | None found in the public flows | - |
 | High | Tournament pages | Readable status, contrast | Done (U1-U3) |
 | High | Admin dashboard | Fresh signed-in review | Blocked (needs a test login) |
-| High | Live scoring | Interval and end-change prompts | Open (U12) |
+| High | Live scoring | Interval and end-change prompts | Done (U12) |
 | Medium | Mobile | Tap targets, layout shift | Done (U5, U6); banner height open (U9) |
 | Medium | Accessibility | Landmarks, contrast | Done |
-| Medium | Tournament page | Group the 32 categories | Open (U10) |
-| Low | Polish | Standings highlight | Open (U11) |
+| Medium | Tournament page | Group the 32 categories | Done (U10) |
+| Low | Polish | Standings highlight | Done (U11) |

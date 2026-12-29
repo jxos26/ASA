@@ -3,7 +3,9 @@ import type { Standing } from "@/lib/view";
 /** A group or round-robin table. Ranked by wins, then head to head, game difference, point difference. */
 /** advance: shade the top places; through: once the knockout exists, shade exactly who is in it (ties settled by lot). */
 export function StandingsTable({ title, rows, advance, through }: { title: string; rows: Standing[]; advance?: number; through?: Set<string> }) {
-  const goes = (r: Standing) => (through ? through.has(r.entry_id) : !!advance && r.rank <= advance);
+  // before the knockout: a tie across the cut is not shaded (the knockout settles it by seed, then by lot)
+  const cutTie = !through && !!advance && rows.length > advance && rows[advance - 1]?.rank === rows[advance].rank ? rows[advance].rank : null;
+  const goes = (r: Standing) => (through ? through.has(r.entry_id) : !!advance && r.rank <= advance && r.rank !== cutTie);
   return (
     <div className="overflow-x-auto rounded-md border bg-card">
       <table className="w-full text-sm">
@@ -33,7 +35,7 @@ export function StandingsTable({ title, rows, advance, through }: { title: strin
           ))}
         </tbody>
       </table>
-      {advance || through ? <p className="px-3 pb-2 text-xs text-muted-foreground">{through ? "Shaded: in the knockout." : "Shaded: going through to the knockout."}</p> : null}
+      {advance || through ? <p className="px-3 pb-2 text-xs text-muted-foreground">{through ? "Shaded: in the knockout." : `Shaded: going through to the knockout.${cutTie ? ` Tied at place ${cutTie}: settled by seed, then by lot, when the knockout is made.` : ""}`}</p> : null}
     </div>
   );
 }

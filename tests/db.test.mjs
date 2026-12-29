@@ -119,6 +119,12 @@ ok((await reg(XD, pl('Al Reyes'), pl('Cora Diaz', 'female')))[0].entry_status ==
 const ws = [];
 for (const n of ['Ivy', 'Joy', 'Kay', 'Liz']) ws.push((await reg(WS, pl(n + ' Santos', 'female')))[0].entry_id);
 ok(ws.length === 4, "four women register for the women's singles");
+{ const FL = await cat({ name: 'Flood test', discipline: 'singles', capacity: 32 });
+  for (let i = 1; i <= 8; i++) await reg(FL, { ...pl('Flood ' + i), email: 'Flood@Test.local' });
+  await refused(async () => reg(FL, { ...pl('Flood 9'), email: 'flood@test.local' }), /Too many registrations/, 'at most 8 registrations a day with one email address');
+  ok((await reg(FL, { ...pl('Other Mail'), email: 'other@test.local' }))[0]?.entry_status === 'pending', 'other addresses still register');
+  await sys('update asa.entries set created_at = created_at - interval \'2 days\' where category_id = $1', [FL]);
+  ok((await reg(FL, { ...pl('Next Day'), email: 'flood@test.local' }))[0]?.entry_status === 'pending', 'the next day the same address can register again'); }
 
 section('privacy: the public sees approved names only');
 ok((await as(null, 'select id from asa.entries')).length === 0, 'the public sees no entries before approval');
@@ -410,6 +416,7 @@ section('registration details: address, Facebook, player photo, references and p
   await call(ORG, 'asa.update_tournament', T, { petition_closes_at: null }, await tv());
   const P2 = await call('service', 'asa.file_petition', r.entry_id, { name: 'Pat Cruz', contact: 'fb.com/pat', reason: 'Here is a screenshot of the results.', photo_path: 'petitions/x.jpg' });
   ok((await rows(ORG, 'asa.list_petitions', T)).find(x => x.id === P2)?.has_photo === true, 'a petition can carry a picture, and organizers see that it has one');
+  await refused(async () => call('service', 'asa.file_petition', r.entry_id, { name: 'Pat Cruz', contact: 'FB.com/pat ', reason: 'Filing the same thing again.' }), /already have an open petition/, 'one open petition per registration from the same contact');
   ok(!(await rows('service', 'asa.photos_to_delete')).some(d => d.path === 'petitions/x.jpg'), 'the picture is kept until some days after the event');
   await sys("update asa.tournaments set starts_on = current_date - 60, ends_on = current_date - 60 where id = $1", [T]);
   const gone = (await rows('service', 'asa.photos_to_delete')).find(d => d.path === 'petitions/x.jpg');

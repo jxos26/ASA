@@ -43,6 +43,10 @@ export function Scorer({ match }: { match: UmpireMatch }) {
   const sg: ServeGame | undefined = serve.games[idx];
   const needSetup = !complete && !sg && cur[0] + cur[1] === 0;
   const now = sg && sg.rallies.length === cur[0] + cur[1] ? serveNow(sg) : null;     // null for an older match scored without it
+  // the interval when the leader first reaches 11 (half of 21); in the deciding game the players also change ends then
+  const half = Math.ceil(rules.points / 2), before = undo.at(-1)?.games[idx] ?? [0, 0];
+  const interval = !complete && !lastOver && Math.max(...cur) === half && Math.min(...cur) < half && Math.max(...before) < half;
+  const deciding = idx === rules.bestOf - 1;
 
   function save(next: number[][], finish: boolean, srv: Serve) {
     queue.current = queue.current.then(async () => {
@@ -122,6 +126,11 @@ export function Scorer({ match }: { match: UmpireMatch }) {
           : now ? <>{who(now.server.side, now.server.player)} serves to {who(now.receiver.side, now.receiver.player)}, from the {now.court} court</>
           : `Game ${idx + 1}`}
       </p>
+      {interval && (
+        <p role="status" className="mx-4 mt-2 rounded-lg bg-asa-yellow px-3 py-2 text-center font-bold text-asa-navy">
+          Interval: up to 60 seconds.{deciding ? " Players change ends now." : ""}
+        </p>
+      )}
 
       {needSetup ? (
         <ServeSetup key={idx} game={idx + 1} names={names} people={people} doubles={doubles}

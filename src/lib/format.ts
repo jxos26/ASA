@@ -88,3 +88,10 @@ export function manila(ts: string) {
     .formatToParts(new Date(ts)).map((x) => [x.type, x.value]));
   return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
 }
+
+// "U12 Boys' Singles" -> group "U12", event "Boys' Singles" (the age group or level, then the event)
+const EVENT = /\s+((?:Boys'?|Girls'?|Men's|Women's|Mixed|Open)\s+(?:Singles|Doubles))$/i;
+export function splitCategory(name: string) {
+  const m = name.match(EVENT);
+  return m ? { group: name.slice(0, m.index).trim() || "Other", event: m[1] } : { group: "Other", event: name };
+}

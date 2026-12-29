@@ -4,19 +4,12 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageHead } from "@/components/brand";
 import { asa } from "@/lib/asa";
-import { categoryFacts, dateRange, posterUrl } from "@/lib/format";
+import { categoryFacts, dateRange, posterUrl, splitCategory } from "@/lib/format";
 import { publicTournament } from "@/lib/public";
 import type { Category } from "@/lib/types";
 import { RegisterForm } from "./form";
 
 export const metadata: Metadata = { title: "Register" };
-
-// "U12 Boys' Singles" -> group "U12", event "Boys' Singles", so the form can list categories by age group or level
-const EVENT = /s+((?:Boys'?|Girls'?|Men's|Women's|Mixed|Open)s+(?:Singles|Doubles))$/i;
-function split(name: string) {
-  const m = name.match(EVENT);
-  return m ? { group: name.slice(0, m.index).trim() || "Other", event: m[1] } : { group: "Other", event: name };
-}
 
 async function Registration({ params }: { params: PageProps<"/tournaments/[slug]/register">["params"] }) {
   const { slug } = await params;
@@ -38,7 +31,7 @@ async function Registration({ params }: { params: PageProps<"/tournaments/[slug]
         ) : (
           <RegisterForm photo={t.require_id_photo} fee={t.fee_note || undefined} payment={t.payment_info || undefined} qr={posterUrl(t.payment_qr_path) ?? undefined} siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || undefined}
             categories={cats.map((c) => {
-              const { group, event } = split(c.name), year = Number((t.starts_on ?? "").slice(0, 4)) || new Date().getFullYear();
+              const { group, event } = splitCategory(c.name), year = Number((t.starts_on ?? "").slice(0, 4)) || new Date().getFullYear();
               return { id: c.id, name: c.name, discipline: c.discipline, facts: categoryFacts(c) + (c.min_entries ? `. ${c.capacity} places; at least ${c.min_entries} entries are needed, or the category is dissolved` : ""),
                 requirements: [c.requirements, c.benchmark && `Benchmark players: ${c.benchmark.split("\n").map((b) => b.trim()).filter(Boolean).join("; ")}.`].filter(Boolean).join(" "), full: taken(c.id) >= c.capacity, event,
                 kind: c.max_age != null ? "age" as const : "level" as const,

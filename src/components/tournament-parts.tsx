@@ -1,5 +1,6 @@
 import { Medal, Search, Trophy } from "lucide-react";
 import Link from "next/link";
+import { splitCategory } from "@/lib/format";
 import type { Registered, TournamentData } from "@/lib/tournament-page";
 import type { CategoryView, Podium as PodiumRow } from "@/lib/view";
 
@@ -65,9 +66,31 @@ export function PlayerSearch({ slug, names, q = "" }: { slug: string; names: str
 export function CategoryGrid({ slug, categories, registered, selected, before }: {
   slug: string; categories: CategoryView[]; registered: Registered[]; selected?: string; before: boolean;
 }) {
+  // many categories: one short list per age group or level ("U10", "Level G"), in the organizer's order
+  const groups: { name: string; items: CategoryView[] }[] = [];
+  for (const v of categories) {
+    const name = splitCategory(v.category.name).group;
+    if (groups.at(-1)?.name === name) groups.at(-1)!.items.push(v); else groups.push({ name, items: [v] });
+  }
+  if (categories.length <= 6 || groups.length < 2) return <Cards slug={slug} items={categories} registered={registered} selected={selected} before={before} />;
+  return (
+    <div className="space-y-5">
+      {groups.map((g) => (
+        <section key={g.name} aria-label={g.name}>
+          <h3 className="mb-2 text-sm font-bold tracking-wide text-asa-yellow">{g.name}</h3>
+          <Cards slug={slug} items={g.items} registered={registered} selected={selected} before={before} short />
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function Cards({ slug, items, registered, selected, before, short }: {
+  slug: string; items: CategoryView[]; registered: Registered[]; selected?: string; before: boolean; short?: boolean;   // short: under its group heading, "Boys' Singles"
+}) {
   return (
     <ul className="grid grid-cols-2 gap-2 lg:grid-cols-3">
-      {categories.map((v) => {
+      {items.map((v) => {
         const c = v.category, n = registered.filter((r) => r.category_id === c.id).length;
         const ms = v.matches.filter((m) => m.kind !== "extra"), played = ms.filter((m) => m.status === "finished").length;
         const champ = v.podium.find((p) => p.place === 1);
@@ -76,7 +99,7 @@ export function CategoryGrid({ slug, categories, registered, selected, before }:
           <li key={c.id}>
             <Link href={`/tournaments/${slug}?c=${c.id}#category`} scroll={false} aria-current={on ? "true" : undefined}
               className={`flex h-full flex-col gap-1 rounded-lg border p-3 transition-colors ${on ? "border-asa-yellow bg-asa-yellow/10" : "bg-card hover:border-white/40"}`}>
-              <span className="leading-tight font-bold [font-stretch:85%]">{c.name}</span>
+              <span className="leading-tight font-bold [font-stretch:85%]">{short ? splitCategory(c.name).event : c.name}</span>
               <span className="text-xs text-muted-foreground">
                 {before ? `${n} of ${c.capacity} places${c.min_entries ? `, needs ${c.min_entries}` : ""}` : ms.length ? `${played} of ${ms.length} matches played, ${n} entries` : `${n} entries, draw coming`}
               </span>
