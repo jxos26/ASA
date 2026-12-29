@@ -1,4 +1,4 @@
-import { Calendar, MapPin, Ticket, Zap } from "lucide-react";
+import { Calendar, MapPin, Ticket } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -6,6 +6,7 @@ import { CourtFloor } from "@/components/brand";
 import { CategoryDraw } from "@/components/category-draw";
 import { Countdown } from "@/components/countdown";
 import { LiveRefresh } from "@/components/live-refresh";
+import { ShuttleMark } from "@/components/live-match";
 import { MatchLine } from "@/components/match-line";
 import { Poster, STATUS_TONE } from "@/components/tournament-card";
 import { CategoryGrid, PlayerSearch, Podium, StatsRow, TournamentTabs } from "@/components/tournament-parts";
@@ -118,7 +119,7 @@ async function Tournament({ params, searchParams }: PageProps<"/tournaments/[slu
           <section id="category" aria-labelledby="cat-h" className="scroll-mt-16 space-y-6">
             <div>
               <h2 id="cat-h" className="flex items-center gap-2 text-4xl font-extrabold italic uppercase [font-stretch:75%] md:text-5xl">
-                <Zap aria-hidden className="size-8 shrink-0 fill-asa-yellow text-asa-yellow" />{v.category.name}
+                <ShuttleMark className="size-8 text-asa-yellow" />{v.category.name}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">{categoryFacts(v.category)}. {FORMAT_LABEL[v.category.format]}{v.category.requirements ? `. ${v.category.requirements}` : ""}</p>
             </div>
