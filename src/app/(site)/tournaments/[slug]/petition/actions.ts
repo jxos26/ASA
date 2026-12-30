@@ -27,6 +27,9 @@ export async function filePetition(_prev: PetitionState, form: FormData): Promis
       return { error: "We could not confirm you are not a robot. Wait for the check box to finish, then try again." };
     }
     const db = adminClient();
+    const { data: cat } = await db.schema("asa").from("entries").select("categories(min_age, max_age)").eq("id", f.data.entry).maybeSingle();
+    const c = (cat as { categories: { min_age: number | null; max_age: number | null } | null } | null)?.categories;
+    if (c && (c.min_age != null || c.max_age != null)) return { error: "Age groups have no petitions: the organizers check every player's birth certificate." };
     const photo = form.get("photo");
     let photoPath: string | null = null;
     if (photo instanceof File && photo.size > 0) {

@@ -6,7 +6,7 @@ import { clock, dateRange, posterUrl, STATUS_LABEL } from "@/lib/format";
 import type { Tournament } from "@/lib/types";
 
 export const STATUS_TONE: Record<string, string> = {
-  registration_open: "bg-asa-green/25 text-asa-ok ring-asa-green/50", ongoing: "bg-asa-red/15 text-destructive ring-asa-red/40",
+  registration_open: "bg-asa-green/25 text-asa-ok ring-asa-green/50", ongoing: "bg-asa-red/15 text-red-800 ring-asa-red/40",
   upcoming: "bg-asa-blue/15 text-asa-link ring-asa-blue/40", registration_closed: "bg-asa-yellow/30 text-asa-warn ring-asa-yellow/60",
 };
 

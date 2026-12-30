@@ -37,6 +37,8 @@ async function Tournament({ params, searchParams }: PageProps<"/tournaments/[slu
     ?? categories.find((x) => x.category.draw_status === "published")
     ?? categories.find((x) => registered.some((r) => r.category_id === x.category.id))
     ?? categories[0];
+  // petitions are for levels only: age groups are checked against birth certificates
+  const petitionable = petitionsOpen && v != null && v.category.min_age == null && v.category.max_age == null;
   const mine = v ? registered.filter((r) => r.category_id === v.category.id) : [];
   const tiles = [
     { icon: Calendar, label: "Date", value: t.ends_on && t.ends_on !== t.starts_on ? dateRange(t.starts_on, t.ends_on) : longDay(t.starts_on), sub: t.start_time ? `Play starts ${clock(t.start_time)}` : "" },
@@ -143,7 +145,7 @@ async function Tournament({ params, searchParams }: PageProps<"/tournaments/[slu
               </>
             ) : (
               <div className="space-y-3">
-                {petitionsOpen && mine.length > 0 && (
+                {petitionable && mine.length > 0 && (
                   <p className="rounded-lg border border-asa-yellow/50 bg-asa-yellow/10 p-4 text-sm">
                     <span className="font-semibold">Petitions:</span> think a registered player is above the level of this category? Tap <span className="font-semibold">Petition</span> next to their name{t.petition_closes_at ? ` before ${moment(t.petition_closes_at)}` : ""}. The organizers review every petition with due process.
                   </p>
@@ -158,7 +160,7 @@ async function Tournament({ params, searchParams }: PageProps<"/tournaments/[slu
                           <span className={`text-xs font-semibold ${r.status === "approved" ? "text-asa-ok" : r.status === "waitlisted" ? "text-asa-link" : "text-asa-warn"}`}>
                             {r.status === "approved" ? "Approved" : r.status === "waitlisted" ? "Waiting list" : "Pending"}
                           </span>
-                          {petitionsOpen && <Link href={`/tournaments/${t.slug}/petition?entry=${r.entry_id}`} className="text-xs text-asa-link underline underline-offset-2">Petition</Link>}
+                          {petitionable && <Link href={`/tournaments/${t.slug}/petition?entry=${r.entry_id}`} className="text-xs text-asa-link underline underline-offset-2">Petition</Link>}
                         </span>
                       </li>
                     ))}

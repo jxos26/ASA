@@ -1,22 +1,29 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
+import { PUBLIC_TAG } from "@/lib/public-cache";
 import { redirect } from "next/navigation";
 import { asa, call, int, text, type ActionState } from "@/lib/asa";
 import { sendEmail } from "@/lib/email";
 import { dateRange, fromLocalInput, posterUrl } from "@/lib/format";
 import { TOURNAMENT_COLUMNS } from "@/lib/public";
-import { autoSchedule, slotAt, slotsOf, type Day, type PlanMatch } from "@/lib/schedule";
+import { autoSchedule, personKey, slotAt, slotsOf, type Day, type PlanMatch } from "@/lib/schedule";
+import { isJunior, matchDay } from "@/lib/staff-data";
+import { splitCategory } from "@/lib/format";
 import { adminClient } from "@/lib/supabase/admin";
-import { MATCH_COLUMNS, type Match, type Tournament } from "@/lib/types";
+import { drawBlock } from "@/lib/stage";
+import { MATCH_COLUMNS, type Category, type Match, type Tournament } from "@/lib/types";
 import { createClient } from "@/lib/supabase/server";
 
 // Every staff change. Each one calls a database function in supabase/migrations, which checks who is asking,
 // the rules, and the version (so two people cannot overwrite each other). These actions only pass the form along.
 
+/** After any change: this page re-renders, and the public cache is cleared so players and TVs see it at once. */
+const changed = () => { refresh(); updateTag(PUBLIC_TAG); };
+
 const done = (r: { error?: string }, ok: string): ActionState => {
   if (r.error) return { error: r.error };
-  refresh();
+  changed();
   return { ok };
 };
 const opt = (v: string) => (v === "" ? null : v);
@@ -85,6 +92,7 @@ export async function updateTournament(_p: ActionState, f: FormData): Promise<Ac
 }
 
 export async function setStatus(_p: ActionState, f: FormData): Promise<ActionState> {
+  if (text(f, "status") === "cancelled") return { error: "Cancel a tournament in the danger zone of its settings." };
   return done(await call("set_tournament_status", { p_id: text(f, "id"), p_status: text(f, "status"), p_version: int(f, "version"), p_reason: text(f, "reason") }), "Status changed.");
 }
 
@@ -106,7 +114,7 @@ export async function decide(_p: ActionState, f: FormData): Promise<ActionState>
   const status = text(f, "status"), entry = text(f, "entry");
   const r = await call("decide_entry", { p_entry: entry, p_status: status, p_version: int(f, "version"), p_reason: text(f, "reason") });
   if (r.error) return { error: r.error };
-  refresh();
+  changed();
   if (status !== "approved" && status !== "rejected") return { ok: `Registration ${status}.` };
   // who to email and what to say come from the database, not the form, so the form can't send mail to anyone else
   const db = await asa();
@@ -154,7 +162,7 @@ export async function deleteEntry(_p: ActionState, f: FormData): Promise<ActionS
   const r = await call<string[]>("delete_entry", { p_entry: text(f, "entry") });
   if (r.error) return { error: r.error };
   if (r.data?.length) await adminClient().storage.from("id-photos").remove(r.data);
-  refresh();
+  changed();
   return { ok: "Deleted." };
 }
 
@@ -172,9 +180,24 @@ export async function addEntry(_p: ActionState, f: FormData): Promise<ActionStat
 }
 
 // ---------------------------------------------------------------- draws
+/** The draw lock (src/lib/stage.ts) for one category, read fresh. The database checks the same (asa._draw_lock). */
+async function drawLockFor(categoryId: string): Promise<string | null> {
+  const db = await asa();
+  const { data: c } = await db.from("categories").select("*").eq("id", categoryId).maybeSingle();
+  if (!c) return "That category was not found.";
+  const { data: t } = await db.from("tournaments").select("status, reg_closes_at, petition_closes_at").eq("id", (c as Category).tournament_id).maybeSingle();
+  const { data: ents } = await db.from("entries").select("status").eq("category_id", categoryId);
+  const n = (s: string) => (ents ?? []).filter((e) => e.status === s).length;
+  return t ? drawBlock(t as Tournament, c as Category, { approved: n("approved"), pending: n("pending"), waitlisted: n("waitlisted") }) : "That tournament was not found.";
+}
+
 export async function drawStep(_p: ActionState, f: FormData): Promise<ActionState> {
   const fn = { generate: "generate_draw", clear: "clear_draft_draw", publish: "publish_draw", advance: "advance_to_knockout" }[text(f, "op")];
   if (!fn) return { error: "Unknown step." };
+  if (text(f, "op") === "generate") {
+    const block = await drawLockFor(text(f, "category"));
+    if (block) return { error: block };
+  }
   return done(await call(fn, { p_category: text(f, "category") }), { generate: "Draft draw made. Check it, then publish.", clear: "Draft cleared.", publish: "Draw published.", advance: "Knockout made." }[text(f, "op")]!);
 }
 
@@ -209,18 +232,22 @@ export async function runAutoSchedule(_p: ActionState, f: FormData): Promise<Act
   if (!tr) return { error: "That tournament was not found." };
   const t = tr as Tournament;
   if (!t.schedule_days.length) return { error: "Save the playing days first." };
-  const { data: cats } = await db.from("categories").select("id, name, draw_status").eq("tournament_id", id);
-  const categories = (cats ?? []) as { id: string; name: string; draw_status: string }[];
+  const { data: cats } = await db.from("categories").select("id, name, draw_status, max_age").eq("tournament_id", id);
+  const categories = (cats ?? []) as { id: string; name: string; draw_status: string; max_age: number | null }[];
   const { data: ms } = await db.from("matches").select(MATCH_COLUMNS).in("category_id", categories.map((c) => c.id).concat("00000000-0000-0000-0000-000000000000")).is("archived_at", null);
   const matches = ((ms ?? []) as Match[]).filter((m) => m.kind === "extra" || categories.find((c) => c.id === m.category_id)?.draw_status === "published");
-  // who plays in each entry, by name and birth date, so a player in two categories is one person
-  const people = new Map<string, string[]>();
-  for (const c of categories) {
+  // who plays in each entry, by name and birth date, so a player in two or three categories is one person
+  const md = await matchDay(id);
+  const people = new Map<string, string[]>([...md.byEntry].map(([e, ps]) => [e, ps.map((p) => p.person_key)]));
+  if (!md.ready) for (const c of categories) {                         // before the match-day SQL: one call per category
     const { data: rows } = await db.rpc("list_entries", { p_category: c.id });
-    for (const e of (rows ?? []) as { id: string; players: { full_name: string; birth_date: string | null }[] }[]) {
-      people.set(e.id, e.players.map((p) => `${p.full_name.trim().toLowerCase()}|${p.birth_date ?? ""}`));
-    }
+    for (const e of (rows ?? []) as { id: string; players: { full_name: string; birth_date: string | null }[] }[]) people.set(e.id, e.players.map((p) => personKey(p.full_name, p.birth_date)));
   }
+  const rule = (catId: string) => {
+    const c = categories.find((x) => x.id === catId);
+    const junior = !!c && isJunior(c);
+    return { rest: junior ? md.extras.junior_rest_slots : md.extras.rest_slots, latest: junior && c ? md.extras.latest_start[splitCategory(c.name).group] || undefined : undefined };
+  };
   const slots = slotsOf(t.schedule_days, t.match_minutes);
   const courts = Array.from({ length: t.court_count }, (_, i) => String(i + 1));
   // matches on court now hold their court and players (kept as fixed below); played ones hold nothing
@@ -232,6 +259,7 @@ export async function runAutoSchedule(_p: ActionState, f: FormData): Promise<Act
       id: m.id, category: categories.find((c) => c.id === m.category_id)?.name ?? "", round: m.round, position: m.position,
       people: [m.entry1_id, m.entry2_id].flatMap((e) => (e ? people.get(e) ?? [] : [])),
       feeders: matches.filter((x) => x.next_match_id === m.id && openIds.has(x.id)).map((x) => x.id),   // played matches no longer hold anything up
+      ...rule(m.category_id),
       ...(keep >= 0 ? { fixed: { slot: keep, court: m.court! } } : {}),
     };
   });
@@ -239,30 +267,47 @@ export async function runAutoSchedule(_p: ActionState, f: FormData): Promise<Act
   const { plan: rows, unplaced } = autoSchedule(plan, slots, courts, new Date().toISOString());
   const r = await call<number>("apply_schedule", { p_tournament: id, p_rows: rows });
   if (r.error) return { error: r.error };
-  refresh();
+  changed();
   return unplaced.length
-    ? { error: `Scheduled ${rows.length} matches, but ${unplaced.length} did not fit. Add playing hours or courts, then run it again.` }
+    ? { error: `Scheduled ${rows.length} matches, but ${unplaced.length} did not fit (rest, latest start times, or not enough slots). Add playing hours or courts, or shorten the rest, then run it again.` }
     : { ok: `Scheduled ${rows.length} matches. Check them below, move any by hand, then publish the schedule.` };
 }
 
-/** Makes and publishes the draw of every category that has none yet (at least 2 approved entries, none pending). */
+/** Makes a DRAFT draw for every category that passes the draw lock. Only staff see drafts: check them, then publish. */
 export async function drawAll(_p: ActionState, f: FormData): Promise<ActionState> {
   const id = text(f, "id");
   const db = await asa();
-  const { data: cats } = await db.from("categories").select("id, name, draw_status").eq("tournament_id", id).eq("draw_status", "none").order("sort");
-  const { data: ents } = await db.from("entries").select("category_id").in("category_id", (cats ?? []).map((c) => c.id).concat("00000000-0000-0000-0000-000000000000")).eq("status", "approved");
+  const { data: tr } = await db.from("tournaments").select("status, reg_closes_at, petition_closes_at").eq("id", id).maybeSingle();
+  if (!tr) return { error: "That tournament was not found." };
+  const { data: cats } = await db.from("categories").select("*").eq("tournament_id", id).eq("draw_status", "none").order("sort");
+  const { data: ents } = await db.from("entries").select("category_id, status").in("category_id", (cats ?? []).map((c) => c.id).concat("00000000-0000-0000-0000-000000000000"));
   let made = 0;
   const skipped: string[] = [];
-  for (const c of cats ?? []) {
-    if ((ents ?? []).filter((e) => e.category_id === c.id).length < 2) continue;      // nothing to draw yet
+  for (const c of (cats ?? []) as Category[]) {
+    const n = (s: string) => (ents ?? []).filter((e) => e.category_id === c.id && e.status === s).length;
+    if (n("approved") === 0) continue;                                                  // nobody to draw
+    const block = drawBlock(tr as Tournament, c, { approved: n("approved"), pending: n("pending"), waitlisted: n("waitlisted") });
+    if (block) { skipped.push(`${c.name}: ${block}`); continue; }
     const g = await call("generate_draw", { p_category: c.id });
-    const p = g.error ? g : await call("publish_draw", { p_category: c.id });
-    if (p.error) skipped.push(`${c.name}: ${p.error}`);
+    if (g.error) skipped.push(`${c.name}: ${g.error}`);
     else made++;
   }
-  refresh();
-  if (skipped.length) return { error: `Published ${made} draws. Not done: ${skipped.join(" ")}` };
-  return { ok: made ? `Made and published ${made} draws. Next: Match Control, Schedule.` : "Every category with players already has a draw." };
+  changed();
+  if (skipped.length) return { error: `Made ${made} draft draws. Not made: ${skipped.join(" ")}` };
+  return { ok: made ? `Made ${made} draft draws. Only staff see them: check each one, then publish.` : "Every category with players already has a draw." };
+}
+
+/** Publishes every draft draw of the tournament (after staff checked them). */
+export async function publishAll(_p: ActionState, f: FormData): Promise<ActionState> {
+  const db = await asa();
+  const { data: cats } = await db.from("categories").select("id, name").eq("tournament_id", text(f, "id")).eq("draw_status", "draft");
+  const failed: string[] = [];
+  for (const c of cats ?? []) {
+    const r = await call("publish_draw", { p_category: c.id });
+    if (r.error) failed.push(`${c.name}: ${r.error}`);
+  }
+  changed();
+  return failed.length ? { error: `Not published: ${failed.join(" ")}` } : { ok: `Published ${(cats ?? []).length} draws. Players can see them now.` };
 }
 
 export async function publishSchedule(_p: ActionState, f: FormData): Promise<ActionState> {
@@ -285,7 +330,7 @@ export async function planMatch(_p: ActionState, f: FormData): Promise<ActionSta
     const r = await call("assign_umpire", { p_match: match, p_user: umpire, p_version: version });
     if (r.error) return { error: r.error };
   }
-  refresh();
+  changed();
   return { ok: "Saved." };
 }
 
@@ -315,6 +360,121 @@ export async function extraMatch(_p: ActionState, f: FormData): Promise<ActionSt
 
 export async function archiveExtra(_p: ActionState, f: FormData): Promise<ActionState> {
   return done(await call("archive_extra_match", { p_match: text(f, "match"), p_reason: text(f, "reason"), p_version: int(f, "version") }), "Removed.");
+}
+
+// ---------------------------------------------------------------- redesign: entries, courts, petitions, settings
+/** Ask the player to fix something (a missing photo, the wrong level…) instead of rejecting. The entry stays pending. */
+export async function askFix(_p: ActionState, f: FormData): Promise<ActionState> {
+  const entry = text(f, "entry"), message = text(f, "message");
+  if (message.length < 5) return { error: "Write what the player needs to fix." };
+  const db = await asa();
+  const { data: row } = await db.from("entries").select("category_id, category:categories(name, tournament:tournaments(name))").eq("id", entry).maybeSingle();
+  const { data: list } = row ? await db.rpc("list_entries", { p_category: row.category_id }) : { data: null };   // also checks the asker runs it
+  const e = ((list ?? []) as { id: string; label: string; players: { email: string | null }[] }[]).find((x) => x.id === entry);
+  const email = e?.players[0]?.email ?? "";
+  if (!e) return { error: "Only organizers of this tournament can do this." };
+  if (!email) return { error: "This registration has no email address. Contact the player another way." };
+  const c = row?.category as unknown as { name: string; tournament: { name: string } } | null;
+  const sent = await sendEmail(email, `${c?.tournament.name ?? "Arimao Sports Academy"}: please fix your registration`,
+    `Hello,\n\nWe are checking the registration of ${e.label} in ${c?.name ?? "the category"}. Before we can approve it, please fix this:\n\n${message}\n\nReply to the Arimao Sports Academy Facebook page when it is done. Your registration stays open while you fix it.\n\nArimao Sports Academy`);
+  return sent ? { ok: `Asked ${email} for a fix. The entry stays to decide.` } : { error: "Email is not set up yet (RESEND_API_KEY and EMAIL_FROM), so nothing was sent." };
+}
+
+/** Opens a registration's private details: recorded in the history first (asa.log_private_view), then shown. */
+export async function showPrivate(f: FormData) {
+  const entry = text(f, "entry"), back = text(f, "back");
+  await call("log_private_view", { p_entry: entry });          // until that migration runs, the details still open
+  redirect(`${back}${back.includes("?") ? "&" : "?"}show=${entry}`);
+}
+
+/** Administrator: removes a TEST registration. Only after it was withdrawn or rejected (the database checks again). */
+export async function deleteTestEntry(_p: ActionState, f: FormData): Promise<ActionState> {
+  const { data: e } = await (await asa()).from("entries").select("status").eq("id", text(f, "entry")).maybeSingle();
+  if (e && e.status !== "withdrawn" && e.status !== "rejected") return { error: "Withdraw or reject this registration first. Deleting is only for test entries." };
+  return deleteEntry(_p, f);
+}
+
+export type CourtState = ActionState & { undo?: { match: string; version: number; court: string; at: string } };
+
+/** Match Control: put a match on a court now (court + start time = now). Returns what is needed to undo it. */
+export async function callToCourt(_p: CourtState, f: FormData): Promise<CourtState> {
+  const match = text(f, "match"), court = text(f, "court");
+  if (!match) return { error: "Choose a match first, then a free court." };
+  const r = await call<number>("schedule_match", { p_match: match, p_court: court, p_at: new Date().toISOString(), p_version: int(f, "version") });
+  if (r.error) return { error: r.error };
+  changed();
+  return { ok: `${text(f, "label")} called to Court ${court}.`, undo: { match, version: r.data ?? 0, court: text(f, "was_court"), at: text(f, "was_at") } };
+}
+
+/** Undo of callToCourt: the court and time the match had before. */
+export async function undoCourt(_p: CourtState, f: FormData): Promise<CourtState> {
+  const r = await call<number>("schedule_match", { p_match: text(f, "match"), p_court: opt(text(f, "court")), p_at: opt(text(f, "at")), p_version: int(f, "version") });
+  if (r.error) return { error: r.error };
+  changed();
+  return { ok: "Court change undone." };
+}
+
+/** One umpire per court: every match on that court that has not started gets that umpire (only those without one, unless "replace"). */
+export async function umpiresByCourt(_p: ActionState, f: FormData): Promise<ActionState> {
+  const db = await asa();
+  const { data: cats } = await db.from("categories").select("id").eq("tournament_id", text(f, "id"));
+  const { data: ms } = await db.from("matches").select("id, court, umpire_id, version, status")
+    .in("category_id", (cats ?? []).map((c) => c.id).concat("00000000-0000-0000-0000-000000000000")).is("archived_at", null).in("status", ["pending", "ready"]);
+  const replace = f.get("replace") === "on";
+  let n = 0;
+  const failed: string[] = [];
+  for (const m of ms ?? []) {
+    const who = m.court ? text(f, `court_${m.court}`) : "";
+    if (!who || (m.umpire_id && !replace) || m.umpire_id === who) continue;
+    const r = await call("assign_umpire", { p_match: m.id, p_user: who, p_version: m.version });
+    if (r.error) failed.push(r.error); else n++;
+  }
+  changed();
+  if (failed.length) return { error: `Assigned ${n} matches. ${failed.length} could not be changed: ${failed[0]}` };
+  return { ok: n ? `Assigned umpires to ${n} matches.` : "No matches needed an umpire on those courts." };
+}
+
+/** Schedule page: rest between a player's matches (everyone, and juniors) and the latest start per age group. */
+export async function saveMatchRules(_p: ActionState, f: FormData): Promise<ActionState> {
+  const latest: Record<string, string> = {};
+  for (const [k, v] of f) if (k.startsWith("latest_") && typeof v === "string" && /^\d\d:\d\d$/.test(v)) latest[k.slice(7)] = v;
+  return done(await call("set_tournament_extras", { p_id: text(f, "id"), p: { rest_slots: int(f, "rest_slots") ?? 1, junior_rest_slots: int(f, "junior_rest_slots") ?? 1, latest_start: latest } }),
+    "Saved. Run the schedule again to use the new rules.");
+}
+
+/** Settings: what one player pays in total for 1, 2 and 3 entries (pesos). */
+export async function saveFees(_p: ActionState, f: FormData): Promise<ActionState> {
+  const totals = [1, 2, 3].map((k) => int(f, `fee_${k}`)).filter((x): x is number => x != null && x > 0);
+  if (totals.some((x, i) => i > 0 && x < totals[i - 1])) return { error: "Each total must be at least the one before (2 entries cost at least as much as 1)." };
+  return done(await call("set_tournament_extras", { p_id: text(f, "id"), p: { fee_totals: totals } }), "Fees saved.");
+}
+
+/** Entries: payment status and the amount received, in pesos. */
+export async function recordPayment(_p: ActionState, f: FormData): Promise<ActionState> {
+  const amount = int(f, "amount");
+  const r = await call("record_payment", { p_entry: text(f, "entry"), p_status: text(f, "payment"), p_amount: amount ?? 0 });
+  if (r.error && /record_payment/.test(r.error)) return setPayment(_p, f);        // before the match-day SQL: status only
+  return done(r, "Payment saved.");
+}
+
+/** Check-in per player: marks the person, and every entry of theirs whose players have all arrived. */
+export async function checkInPerson(_p: ActionState, f: FormData): Promise<ActionState> {
+  return done(await call("check_in_person", { p_tournament: text(f, "id"), p_key: text(f, "person"), p_arrived: text(f, "arrived") === "1" }), "Updated.");
+}
+
+/** Petitions: a decided petition is locked; reopening needs a reason (kept in the history). */
+export async function reopenPetition(_p: ActionState, f: FormData): Promise<ActionState> {
+  const why = text(f, "reason");
+  if (why.length < 5) return { error: "Give the reason for reopening." };
+  return done(await call("decide_petition", { p_petition: text(f, "petition"), p_status: "open", p_note: `Reopened: ${why}` }), "Petition reopened.");
+}
+
+/** Danger zone: cancelling needs the tournament's name typed exactly, and a reason. */
+export async function cancelTournament(_p: ActionState, f: FormData): Promise<ActionState> {
+  const { data: t } = await (await asa()).from("tournaments").select("name").eq("id", text(f, "id")).maybeSingle();
+  if (!t || text(f, "confirm") !== t.name) return { error: "Type the tournament's name exactly to cancel it." };
+  if (!text(f, "reason")) return { error: "Give the reason for cancelling." };
+  return done(await call("set_tournament_status", { p_id: text(f, "id"), p_status: "cancelled", p_version: int(f, "version"), p_reason: text(f, "reason") }), "Tournament cancelled.");
 }
 
 // ---------------------------------------------------------------- staff accounts (schema public, from the staff step)

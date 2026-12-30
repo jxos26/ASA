@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Logo } from "@/components/brand";
 import { CourtBox, courtsOf } from "@/components/court-board";
 import { LiveRefresh } from "@/components/live-refresh";
-import { publicTournament } from "@/lib/public";
-import { tournamentView } from "@/lib/view";
+import { loadBoard } from "@/lib/tournament-page";
 
 export const metadata: Metadata = { title: "Live scoreboard: all courts" };
 
@@ -13,9 +11,7 @@ export const metadata: Metadata = { title: "Live scoreboard: all courts" };
 // One court's own TV: /tv/<tournament>/court/<number>.
 async function Board({ params }: { params: PageProps<"/tv/[slug]">["params"] }) {
   const { slug } = await params;
-  const t = await publicTournament(slug, { preview: true });       // staff can open a hidden tournament's board (e.g. a practice copy)
-  if (!t) notFound();
-  const { categories, labels } = await tournamentView(t);
+  const { t, categories, labels } = await loadBoard(slug);        // signed-out screens share the brief cache; staff can open a hidden board
   const { courts, live, next } = courtsOf(categories, t.court_count);
   // phones and tablets: 1-2 columns and the page scrolls; big screens: every court fits on one screen
   const cols = courts.length <= 4 ? "lg:grid-cols-2" : courts.length <= 6 ? "lg:grid-cols-3" : courts.length <= 8 ? "lg:grid-cols-4" : courts.length <= 10 ? "lg:grid-cols-5" : "lg:grid-cols-6";

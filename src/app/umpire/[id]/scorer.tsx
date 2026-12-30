@@ -63,6 +63,7 @@ export function Scorer({ match }: { match: UmpireMatch }) {
       }
       version.current = data as number;
       setProblem(null);
+      void fetch("/api/scored", { method: "POST" }).catch(() => {});      // public pages and TVs show the point at once
       return true;
     });
     return queue.current;

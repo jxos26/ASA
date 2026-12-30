@@ -1,6 +1,8 @@
 "use server";
 
+import { revalidateTag } from "next/cache";
 import { headers } from "next/headers";
+import { PUBLIC_TAG } from "@/lib/public-cache";
 import { z } from "zod";
 import type { ActionState } from "@/lib/asa";
 import { sendEmail } from "@/lib/email";
@@ -123,6 +125,7 @@ async function attempt(_prev: RegisterState, form: FormData): Promise<RegisterSt
   const msg = status === "waitlisted"
     ? `The category is full, so ${names} is on the waiting list. We will email you if a place opens.`
     : `${names} is registered and waiting for the organizer's approval${proofPath ? "" : ". Remember to send your proof of payment"}. We will email you when it is decided.`;
+  revalidateTag(PUBLIC_TAG, { expire: 0 });          // the public list of registered names shows the new entry at once
   await sendEmail(f.data.email, `${t.name}: registration received`, `Hello,\n\n${msg}\n\nArimao Sports Academy`);
   return { ok: msg, done: true };
 }

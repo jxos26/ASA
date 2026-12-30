@@ -151,6 +151,13 @@ section('seeds are unique');
   await call(ORG, 'asa.set_seed', a, 1, await ev(a));
   await refused(async () => call(ORG, 'asa.set_seed', b, 1, await ev(b)), /already given/, 'two entries cannot share a seed, even before approval');
   await refused(async () => call(ORG, 'asa.set_seed', b, 2, 99), 'PT409', 'setting a seed checks the version'); }
+section('draws are locked until registration and petitions close (audit R1)');
+await refused(async () => call(ORG, 'asa.generate_draw', MD), /Registration is still open/, 'no draw while registration is open');
+await call(ORG, 'asa.set_tournament_status', T, 'registration_closed', await tv(), '');
+await call(ORG, 'asa.update_tournament', T, { petition_closes_at: '2999-01-01T00:00:00Z' }, await tv());
+await refused(async () => call(ORG, 'asa.generate_draw', MD), /Petitions close/, 'no draw before the petition deadline');
+await call(ORG, 'asa.update_tournament', T, { petition_closes_at: null }, await tv());
+
 section('knockout draws of every size: n-1 matches, byes to the top seeds, everyone placed once');
 for (const n of [2, 3, 5, 7, 8, 9]) {
   const C = await cat({ name: 'Size ' + n, discipline: 'singles', capacity: 16 });
@@ -305,8 +312,7 @@ await refused(async () => call(ADMIN, 'asa.update_tournament', T, { rules: { bes
 await refused(async () => call(ADMIN, 'asa.update_tournament', T, { rules: { bestOf: 2, points: 21, cap: 30 } }, await tv()), /check constraint|after matches/, 'nonsense rules are refused');
 
 section('tournament status to the end');
-await call(ORG, 'asa.set_tournament_status', T, 'registration_closed', await tv(), '');
-await call(ORG, 'asa.set_tournament_status', T, 'ongoing', await tv(), '');
+await call(ORG, 'asa.set_tournament_status', T, 'ongoing', await tv(), '');     // registration was closed before the draws
 const left = await sys(`select m.id from asa.matches m join asa.categories c on c.id = m.category_id where c.tournament_id = $1 and m.status <> 'finished' and m.kind <> 'extra'`, [T]);
 ok(left.length > 0, 'the size-test draws are still unplayed (drafts)');
 await refused(async () => call(ORG, 'asa.set_tournament_status', T, 'completed', await tv(), ''), /not finished/, 'cannot complete with unfinished matches');
@@ -440,6 +446,8 @@ section('registration details: address, Facebook, player photo, references and p
   await refused(async () => call(ORG, 'asa.save_category', T, MC, { capacity: 10, min_entries: 12 }, (await sys('select version from asa.categories where id = $1', [MC]))[0].version), /minimum cannot be more/, 'the minimum cannot be above the places');
   await call(ORG, 'asa.save_category', T, MC, { benchmark: 'Ana Lim' }, (await sys('select version from asa.categories where id = $1', [MC]))[0].version);
   ok((await sys('select benchmark from asa.categories where id = $1', [MC]))[0].benchmark === 'Ana Lim', 'benchmark players can be changed');
+  for (const n of [1, 2]) await decide(ORG, (await rows(ORG, 'asa.add_entry', MC, pl('Min A' + n), pl('Min B' + n)))[0].entry_id, 'approved');
+  await refused(async () => call(ORG, 'asa.generate_draw', MC), /needs at least 12/, 'no draw below the category minimum (the committee lowers it first)');
 
   section('the administrator deletes a test registration completely');
   const DC = await cat({ name: 'Delete Test Singles', discipline: 'singles', gender: 'men', capacity: 8 });
@@ -448,12 +456,21 @@ section('registration details: address, Facebook, player photo, references and p
   await call('service', 'asa.file_petition', d1.entry_id, { name: 'Pat Cruz', contact: 'fb/pat', reason: 'Testing the delete button too.', photo_path: 'petitions/d.jpg' });
   await refused(async () => call(ORG, 'asa.delete_entry', d1.entry_id), 'PT403', 'an organizer cannot delete registrations');
   await refused(async () => call(null, 'asa.delete_entry', d1.entry_id), /permission denied/, 'the public cannot delete registrations');
+  await refused(async () => call(ADMIN, 'asa.delete_entry', d1.entry_id), /Withdraw or reject/, 'a registration still to decide cannot be deleted (audit R3)');
+  await decide(ORG, d1.entry_id, 'withdrawn');
   const files = await call(ADMIN, 'asa.delete_entry', d1.entry_id);
   ok(['x/face.jpg', 'x/id.jpg', 'petitions/d.jpg'].every(f => files.includes(f)), 'the administrator deletes it and gets the files to remove', files);
   ok((await sys('select count(*)::int n from asa.entries where id = $1', [d1.entry_id]))[0].n === 0, 'the registration is gone');
   ok((await sys("select count(*)::int n from asa.players where full_name = 'Test Tess'"))[0].n === 0, 'and its player');
   ok((await sys('select count(*)::int n from asa.petitions where entry_id = $1', [d1.entry_id]))[0].n === 0, 'and petitions against it');
-  await refused(async () => call(ADMIN, 'asa.delete_entry', (await sys('select entry1_id from asa.matches where entry1_id is not null limit 1'))[0].entry1_id), /in the draw/, 'an entry in a draw cannot be deleted (withdraw it instead)');
+  await refused(async () => call(ADMIN, 'asa.delete_entry', (await sys('select entry1_id from asa.matches where entry1_id is not null limit 1'))[0].entry1_id), /Withdraw/, 'an entry in a draw cannot be deleted (withdraw it instead)');
+
+  section('opening private details is recorded');
+  const [seen] = await sys('select e.id from asa.entries e join asa.categories c on c.id = e.category_id where c.tournament_id = $1 limit 1', [T]);
+  await call(ORG, 'asa.log_private_view', seen.id);
+  ok((await sys("select count(*)::int n from asa.events where action = 'private_details_viewed' and after ->> 'entry' = $1", [seen.id]))[0].n === 1, 'the view is in the history');
+  await refused(async () => call(null, 'asa.log_private_view', seen.id), /permission denied/, 'the public cannot use it');
+  await refused(async () => call(UMP, 'asa.log_private_view', seen.id), 'PT403', 'an umpire cannot open private details');
 }
 
 section('Open Play');
@@ -492,6 +509,60 @@ section('the schedule: playing days, the auto-schedule saved in one go, publishe
   ok(n === open.length, 'the auto-schedule sets court and time of the open matches in one go', n);
   ok(open.length === 0 || (await match(open[0])).court === '1', 'the court is saved');
   if (doneId) ok((await match(doneId)).court !== '9', 'a finished match is left alone');
+}
+
+section('one person in several categories: no clashes, rest checked by name and birth date, check-in per player');
+{
+  const A = await cat({ name: 'Triple A Singles', discipline: 'singles' }), B = await cat({ name: 'Triple B Singles', discipline: 'singles' });
+  const tim = pl('Triple  Tim', 'male', '2001-02-03'), timAgain = pl('triple tim', 'male', '2001-02-03');     // same person, typed differently
+  const ea = [(await rows(ORG, 'asa.add_entry', A, tim))[0].entry_id, (await rows(ORG, 'asa.add_entry', A, pl('Opp A')))[0].entry_id];
+  const eb = [(await rows(ORG, 'asa.add_entry', B, timAgain))[0].entry_id, (await rows(ORG, 'asa.add_entry', B, pl('Opp B')))[0].entry_id];
+  for (const e of [...ea, ...eb]) await decide(ORG, e, 'approved');
+  for (const c of [A, B]) { await call(ORG, 'asa.generate_draw', c); await call(ORG, 'asa.publish_draw', c); }
+  const [ma] = await sys('select * from asa.matches where category_id = $1', [A]), [mb] = await sys('select * from asa.matches where category_id = $1', [B]);
+  await call(ORG, 'asa.schedule_match', ma.id, '5', '2027-03-02T02:00:00Z', await mv(ma.id));
+  await refused(async () => call(ORG, 'asa.schedule_match', mb.id, '6', '2027-03-02T02:00:00Z', await mv(mb.id)), /Triple\s+Tim already plays/, 'the same person cannot play in two categories at once');
+  await refused(async () => call(ORG, 'asa.apply_schedule', T, [{ match: mb.id, court: '5', at: '2027-03-02T02:10:00Z' }]), /clashes/, 'the auto-schedule cannot double-book a court or a person either');
+  ok(await call(ORG, 'asa.schedule_match', mb.id, '6', '2027-03-02T02:30:00Z', await mv(mb.id)) > 0, 'the next slot is fine');
+  await play(ma.id, [[21, 10], [21, 10]]);
+  ok(await call(ORG, 'asa.schedule_match', mb.id, '5', '2027-03-02T02:00:00Z', await mv(mb.id)) > 0, 'a finished match no longer holds its court or players');
+
+  const people = await rows(ORG, 'asa.entry_people', T);
+  const key = people.find((p) => p.entry_id === ea[0]).person_key;
+  ok(people.find((p) => p.entry_id === eb[0]).person_key === key, 'both registrations of the same person share one person key');
+  await call(UMP, 'asa.check_in_person', T, key, true);
+  ok((await sys('select count(*)::int n from asa.entries where id = any($1) and checked_in_at is not null', [[ea[0], eb[0]]]))[0].n === 2, 'checking in a player marks every entry of theirs as arrived');
+  await call(ORG, 'asa.check_in_person', T, key, false);
+  ok((await sys('select count(*)::int n from asa.entries where id = any($1) and checked_in_at is not null', [[ea[0], eb[0]]]))[0].n === 0, 'and undoing it clears them');
+  await refused(async () => call(null, 'asa.check_in_person', T, key, true), /permission denied/, 'the public cannot check anyone in');
+
+  section('fees as numbers');
+  await call(ORG, 'asa.set_tournament_extras', T, { fee_totals: [950, 1800, 2500], rest_slots: 2, latest_start: { U12: '18:00' } });
+  const [x] = await rows(ORG, 'asa.tournament_extras', T);
+  ok(x.fee_totals.join() === '950,1800,2500' && x.rest_slots === 2 && x.latest_start.U12 === '18:00', 'organizers save the fees, rest and latest start', x);
+  await refused(async () => call(ORG, 'asa.record_payment', ea[0], 'paid', -5), /amount/, 'a negative amount is refused');
+  await call(ORG, 'asa.record_payment', ea[0], 'paid', 1900);
+  ok((await rows(ORG, 'asa.entry_payments', T)).find((p) => p.entry_id === ea[0]).amount_paid === 1900, 'the amount received is kept per entry');
+  await refused(async () => call(ORG2, 'asa.entry_payments', T), 'PT403', 'another organizer cannot read the payments');
+}
+
+section('every table and podium in one call (asa.tournament_tables) matches the one-by-one calls');
+{
+  const all = await rows(null, 'asa.tournament_tables', T);
+  const cats = await sys(`select c.id, c.format, c.group_count from asa.categories c where c.tournament_id = $1 and c.draw_status = 'published'
+                          and exists (select 1 from asa.matches m where m.category_id = c.id and m.kind = 'group')`, [T]);
+  ok(cats.length > 0, 'there are published group stages to compare');
+  let same = true;
+  for (const c of cats) for (const g of c.format === 'groups_knockout' ? Array.from({ length: c.group_count }, (_, i) => i + 1) : [null]) {
+    const one = await rows(null, 'asa.standings', c.id, g);
+    const got = all.find((r) => r.category_id === c.id && r.standings && r.group_no === g)?.standings ?? [];
+    if (JSON.stringify(one.map((r) => r.entry_id)) !== JSON.stringify(got.map((r) => r.entry_id))) same = false;
+  }
+  ok(same, 'the same group tables, in the same order, as asa.standings');
+  const pod = all.filter((r) => r.podium);
+  ok(pod.every((r) => Array.isArray(r.podium)), 'one podium row per category');
+  const draftOnly = (await sys(`select c.id from asa.categories c where c.tournament_id = $1 and c.draw_status = 'draft' limit 1`, [T]))[0];
+  if (draftOnly) ok(!all.some((r) => r.category_id === draftOnly.id && r.standings), 'the public gets no tables of a draft draw');
 }
 
 section('a cancelled tournament takes no more results');

@@ -1,21 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Logo } from "@/components/brand";
 import { CourtBox, courtsOf } from "@/components/court-board";
 import { LiveRefresh } from "@/components/live-refresh";
-import { publicTournament } from "@/lib/public";
-import { tournamentView } from "@/lib/view";
+import { loadBoard } from "@/lib/tournament-page";
 
 export const metadata: Metadata = { title: "Live scoreboard: one court" };
 
 // The TV beside one court: that court's match, large, with the serve, the red timer and the next matches on this court.
 async function OneCourt({ params }: { params: PageProps<"/tv/[slug]/court/[court]">["params"] }) {
   const { slug, court } = await params;
-  const t = await publicTournament(slug, { preview: true });
-  if (!t) notFound();
-  const { categories, labels } = await tournamentView(t);
+  const { t, categories, labels } = await loadBoard(slug);
   const c = decodeURIComponent(court).trim();
   const { live, next } = courtsOf(categories, t.court_count);
   return (

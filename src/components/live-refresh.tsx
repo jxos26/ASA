@@ -14,7 +14,8 @@ export function LiveRefresh({ categoryIds, every = 30 }: { categoryIds: string[]
   useEffect(() => {
     if (!key) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const soon = () => { clearTimeout(timer); timer = setTimeout(() => router.refresh(), 400); };   // many changes at once = one reload
+    // many changes at once = one reload; the short wait also lets the public cache be cleared first (api/scored)
+    const soon = () => { clearTimeout(timer); timer = setTimeout(() => router.refresh(), 1200); };
     const supabase = createClient();
     const channel = supabase.channel(`matches:${key}`)
       .on("postgres_changes", { event: "*", schema: "asa", table: "matches", filter: `category_id=in.(${key})` }, soon)

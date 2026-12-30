@@ -1,6 +1,6 @@
 // The auto-schedule (src/lib/schedule.ts): rest, knockout order, people in two categories, and what does not fit.
 import assert from 'node:assert/strict';
-import { autoSchedule, rulebookGroups, slotsOf, type PlanMatch } from '../src/lib/schedule.ts';
+import { autoSchedule, personKey, restConflicts, rulebookGroups, slotsOf, type Booked, type PlanMatch } from '../src/lib/schedule.ts';
 
 const slots = slotsOf([{ date: '2027-02-06', start: '08:00', end: '10:00' }, { date: '2027-02-07', start: '08:00', end: '09:00' }], 30);
 assert.equal(slots.length, 6, '4 slots on day 1 (8:00-10:00), 2 on day 2');
@@ -60,5 +60,30 @@ assert.deepEqual(rulebookGroups(13), { groups: 4, advance: 1 }, '13-15 pairs: 4 
 assert.deepEqual(rulebookGroups(16), { groups: 4, advance: 1 }, '16 pairs: 4 groups of 4, winners');
 assert.equal(rulebookGroups(5), null, '5 pairs is not in the table');
 assert.equal(rulebookGroups(17), null, '17 pairs is not in the table');
+
+// one person with three entries (three categories): never two matches too close, with the longer junior rest when set
+const kid = personKey(' Ana  Cruz ', '2015-01-01');
+assert.equal(kid, personKey('ana cruz', '2015-01-01'), 'the same person typed differently is one person');
+const day = slotsOf([{ date: '2027-02-06', start: '08:00', end: '20:00' }], 30);
+const triple = [
+  { ...M('t1', 1, [kid, 'x'], [], 'U12 Girls Singles'), rest: 2 }, { ...M('t2', 1, [kid, 'y', 'z', 'w'], [], 'U12 Girls Doubles'), rest: 2 },
+  { ...M('t3', 1, [kid, 'v', 'u', 'q'], [], 'U12 Mixed Doubles'), rest: 2 },
+];
+const tr = autoSchedule(triple, day, ['1', '2', '3']);
+const at = (id: string) => day.findIndex((s) => s.at === tr.plan.find((p) => p.match === id)!.at);
+const kidSlots = ['t1', 't2', 't3'].map(at).sort((x, y) => x - y);
+assert.ok(kidSlots[1] - kidSlots[0] >= 3 && kidSlots[2] - kidSlots[1] >= 3, `two free slots between each of her three matches (${kidSlots})`);
+
+// the latest start: an age group's match never starts after its time; it does not fit if no slot is early enough
+const lateDay = slotsOf([{ date: '2027-02-06', start: '17:00', end: '20:00' }], 30);
+const capped = autoSchedule([{ ...M('l1', 1, ['p', 'q']), latest: '17:30' }, { ...M('l2', 1, ['p', 'r']), latest: '17:30' }], lateDay, ['1']);
+assert.deepEqual(capped.unplaced, ['l2'], 'the second match of p would start after 17:30, so it is reported as not fitting');
+assert.equal(lateDay.find((s) => s.at === capped.plan[0].at)!.time, '17:00', 'the first starts at 17:00');
+
+// the conflict report: too little rest after a change by hand, across categories
+const booked = (id: string, at: string, keys: string[]): Booked => ({ id, at, people: keys.map((k) => ({ key: k, name: k })), rest: 1, label: id });
+const report = restConflicts([booked('a', '2027-02-06T01:00:00Z', [kid]), booked('b', '2027-02-06T01:30:00Z', [kid]), booked('c', '2027-02-06T03:00:00Z', [kid, 'other'])], 30);
+assert.equal(report.length, 1, 'only the back-to-back pair is reported');
+assert.equal(report[0].a.id + report[0].b.id, 'ab', 'a then b, with no rest between');
 
 console.log('auto-schedule: all checks passed');

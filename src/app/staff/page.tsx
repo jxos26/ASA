@@ -6,6 +6,7 @@ import { STATUS_TONE } from "@/components/tournament-card";
 import { buttonVariants } from "@/components/ui/button";
 import { dateRange, moment, STATUS_LABEL } from "@/lib/format";
 import { canRun, isBoss, requireStaff } from "@/lib/staff";
+import { isPractice } from "@/lib/staff-data";
 import { createClient } from "@/lib/supabase/server";
 import type { TournamentStatus } from "@/lib/types";
 
@@ -59,16 +60,19 @@ async function Dashboard() {
   const page = (r: Row) => `/staff/tournaments/${r.tournament_id}`;
 
   // what needs doing, most urgent first; each links to where it is done
+  // practice copies keep their tasks on their own Home page, out of the live list
+  const live = rows.filter((r) => !isPractice(r.name)), practice = rows.filter((r) => isPractice(r.name));
   const todo: { text: string; href: string; urgent?: boolean }[] = [];
-  for (const r of rows) {
+  for (const r of live) {
     if (r.late) todo.push({ text: `${plural(r.late, "match", "matches")} running late in ${r.name}`, href: `${page(r)}/control`, urgent: true });
-    if (r.no_umpire) todo.push({ text: `${plural(r.no_umpire, "match", "matches")} on a court without an umpire in ${r.name}`, href: `${page(r)}/control`, urgent: true });
+    if (r.no_umpire) todo.push({ text: `${plural(r.no_umpire, "match", "matches")} on a court without an umpire in ${r.name}`, href: `${page(r)}/control#umpires`, urgent: true });
   }
-  for (const r of rows) {
-    if (r.petitions_open) todo.push({ text: `Decide ${plural(r.petitions_open, "petition", "petitions")} in ${r.name}`, href: "/staff/petitions" });
-    if (r.to_decide) todo.push({ text: `Approve or reject ${plural(r.to_decide, "registration", "registrations")} in ${r.name}`, href: "/staff/registrations" });
-    if (r.unpaid) todo.push({ text: `${plural(r.unpaid, "entry has", "entries have")} not paid yet in ${r.name}`, href: page(r) });
+  for (const r of live) {
+    if (r.petitions_open) todo.push({ text: `Decide ${plural(r.petitions_open, "petition", "petitions")} in ${r.name}`, href: `${page(r)}/petitions` });
+    if (r.to_decide) todo.push({ text: `Decide ${plural(r.to_decide, "entry", "entries")} in ${r.name}`, href: `${page(r)}/entries` });
+    if (r.unpaid) todo.push({ text: `${plural(r.unpaid, "entry has", "entries have")} not paid yet in ${r.name}`, href: `${page(r)}/entries?tab=unpaid` });
   }
+  for (const r of practice) todo.push({ text: `Practice copy: ${r.name}`, href: page(r) });
   if (staffWaiting) todo.push({ text: `${plural(staffWaiting, "new staff account", "new staff accounts")} waiting for approval`, href: "/staff/team" });
   const today = rows.filter((r) => r.is_today || r.live > 0);
 
@@ -77,9 +81,9 @@ async function Dashboard() {
       <div>{hello}<p className="mt-1 text-muted-foreground">{rows.length ? `${plural(rows.length, "active tournament", "active tournaments")}.` : "No active tournaments."}</p></div>
 
       <section aria-label="Key numbers" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat icon={ClipboardCheck} label="Registrations to decide" value={sum(rows, "to_decide")} href="/staff/registrations" alert={sum(rows, "to_decide") > 0} />
-        <Stat icon={Wallet} label="Not paid yet" value={sum(rows, "unpaid")} href={rows.length === 1 ? page(rows[0]) : "/staff/tournaments"} />
-        <Stat icon={Gavel} label="Open petitions" value={sum(rows, "petitions_open")} href="/staff/petitions" alert={sum(rows, "petitions_open") > 0} />
+        <Stat icon={ClipboardCheck} label="Entries to decide" value={sum(live, "to_decide")} href={live.length === 1 ? `${page(live[0])}/entries` : "/staff/registrations"} alert={sum(live, "to_decide") > 0} />
+        <Stat icon={Wallet} label="Not paid yet" value={sum(live, "unpaid")} href={live.length === 1 ? `${page(live[0])}/entries?tab=unpaid` : "/staff/tournaments"} />
+        <Stat icon={Gavel} label="Open petitions" value={sum(live, "petitions_open")} href={live.length === 1 ? `${page(live[0])}/petitions` : "/staff/petitions"} alert={sum(live, "petitions_open") > 0} />
         <Stat icon={Radio} label="Matches live now" value={sum(rows, "live")} href={today[0] ? `${page(today[0])}/control` : undefined} />
       </section>
 

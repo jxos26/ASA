@@ -29,7 +29,7 @@ async function List() {
             <ul className="divide-y rounded-xl border bg-card">
               {mine.map((e) => (
                 <li key={e.entry_id}>
-                  <Link href={`/staff/tournaments/${tid}/categories/${e.category_id}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 p-4 hover:bg-accent">
+                  <Link href={`/staff/tournaments/${tid}/entries?tab=decide&e=${e.entry_id}#entry`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 p-4 hover:bg-accent">
                     <span><span className="font-semibold">{e.label}</span> <span className="text-muted-foreground">in {e.category_name}</span>
                       <span className="block text-xs text-muted-foreground">Registered {moment(e.created_at)}</span></span>
                     <span className="flex items-center gap-2 text-sm">

@@ -6,10 +6,15 @@
 export type Day = { date: string; start: string; end: string };   // "2027-02-06", "08:00", "20:00" (Manila time)
 export type PlanMatch = {
   id: string; category: string; round: number; position: number;
-  people: string[];                 // who plays (known players only), as "name|birthdate" keys
+  people: string[];                 // who plays (known players only), as personKey() keys
   feeders: string[];                // matches that must be played first (their winners play here)
   fixed?: { slot: number; court: string };   // already scheduled and kept
+  rest?: number;                    // free slots its players need before it (default REST; more for juniors if set)
+  latest?: string;                  // "18:00": it may not start later than this (age groups)
 };
+
+/** One person across all their entries: name (case and spaces ignored) and birth date. Same as asa._person_key. */
+export const personKey = (name: string, birth: string | null) => `${name.trim().replace(/\s+/g, " ").toLowerCase()}|${birth ?? ""}`;
 export type Slot = { index: number; at: string; date: string; time: string };
 
 const REST = 1;   // free slots a player gets between two matches
@@ -42,15 +47,16 @@ export function autoSchedule(matches: PlanMatch[], slots: Slot[], courts: string
 
   const queue = matches.filter((m) => !m.fixed)
     .sort((a, b) => a.round - b.round || a.position - b.position || a.category.localeCompare(b.category));
-  const rested = (m: PlanMatch, slot: number) => m.people.every((p) => (last.get(p) ?? -99) <= slot - REST - 1);
-  const fed = (m: PlanMatch, slot: number) => m.feeders.every((f) => { const s = placed.get(f); return s !== undefined && s.slot <= slot - REST - 1; });
+  const rested = (m: PlanMatch, slot: number) => m.people.every((p) => (last.get(p) ?? -99) <= slot - (m.rest ?? REST) - 1);
+  const fed = (m: PlanMatch, slot: number) => m.feeders.every((f) => { const s = placed.get(f); return s !== undefined && s.slot <= slot - (m.rest ?? REST) - 1; });
+  const early = (m: PlanMatch, s: Slot) => !m.latest || s.time <= m.latest;
 
   for (const s of slots) {
     if (!queue.length) break;
     if (from && s.at <= from) continue;                  // already gone (re-running the schedule mid-tournament)
     for (const court of courts) {
       if (busy.has(`${s.index}|${court}`)) continue;
-      const i = queue.findIndex((m) => fed(m, s.index) && rested(m, s.index));
+      const i = queue.findIndex((m) => early(m, s) && fed(m, s.index) && rested(m, s.index));
       if (i < 0) break;                                  // nothing else can start in this slot
       play(queue[i], s.index, court);
       queue.splice(i, 1);
@@ -59,6 +65,33 @@ export function autoSchedule(matches: PlanMatch[], slots: Slot[], courts: string
   const plan = matches.filter((m) => !m.fixed && placed.has(m.id))
     .map((m) => ({ match: m.id, court: placed.get(m.id)!.court, at: slots[placed.get(m.id)!.slot].at }));
   return { plan, unplaced: queue.map((m) => m.id) };
+}
+
+export type Booked = { id: string; at: string; people: { key: string; name: string }[]; rest: number; label: string };
+
+/**
+ * Players whose scheduled matches are at the same time or closer than their rest allows (also across categories,
+ * e.g. someone with three entries). The database already refuses the same time; this also catches too little rest
+ * after times were changed by hand. `minutes` = match length.
+ */
+export function restConflicts(matches: Booked[], minutes: number) {
+  const byPerson = new Map<string, { name: string; ms: Booked[] }>();
+  for (const m of matches) for (const p of m.people) {
+    const x = byPerson.get(p.key) ?? { name: p.name, ms: [] };
+    x.ms.push(m);
+    byPerson.set(p.key, x);
+  }
+  const out: { name: string; a: Booked; b: Booked; gap: number; need: number }[] = [];
+  for (const { name, ms } of byPerson.values()) {
+    const sorted = ms.sort((x, y) => x.at.localeCompare(y.at));
+    for (let i = 1; i < sorted.length; i++) {
+      const a = sorted[i - 1], b = sorted[i];
+      const gap = (Date.parse(b.at) - Date.parse(a.at)) / 60_000 - minutes;      // free minutes between the two
+      const need = Math.max(a.rest, b.rest) * minutes;
+      if (gap < need) out.push({ name, a, b, gap, need });
+    }
+  }
+  return out.sort((x, y) => x.b.at.localeCompare(y.b.at));
 }
 
 /** The slot a stored start time falls in (for keeping matches that are already scheduled), or -1. */

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { decide, addEntry, checkIn, deleteEntry, drawStep, setPayment, setSeed, swap } from "@/app/staff/actions";
+import { decide, addEntry, checkIn, deleteTestEntry, drawStep, setPayment, setSeed, swap } from "@/app/staff/actions";
+import { drawBlock, groupsDone } from "@/lib/stage";
 import { ActionForm } from "@/components/action-form";
 import { CategoryDraw } from "@/components/category-draw";
 import { Choice, Field } from "@/components/field";
@@ -84,6 +85,7 @@ async function CategoryAdmin({ params }: { params: PageProps<"/staff/tournaments
     .map((e) => ({ ...e, checked_in_at: (arrived ?? []).find((a) => a.id === e.id)?.checked_in_at ?? null }));
   const approved = entries.filter((e) => e.status === "approved");
   const hasKnockout = v.matches.some((m) => m.kind === "knockout");
+  const block = drawBlock(t, c, { approved: approved.length, pending: entries.filter((e) => e.status === "pending").length, waitlisted: entries.filter((e) => e.status === "waitlisted").length });
   const step = (op: string, label: string, variant: "default" | "outline" = "default", confirm?: string) => (
     <ActionForm action={drawStep} confirm={confirm}><input type="hidden" name="category" value={cid} /><input type="hidden" name="op" value={op} />
       <Button type="submit" variant={variant}>{label}</Button></ActionForm>
@@ -161,8 +163,8 @@ async function CategoryAdmin({ params }: { params: PageProps<"/staff/tournaments
                               <Button size="sm" variant="destructive" type="submit">Reject</Button>
                             </ActionForm></details>
                         )}
-                        {admin && c.draw_status === "none" && (
-                          <ActionForm action={deleteEntry} className="mt-1" confirm={`Delete ${e.label} completely? Use this only for test registrations: the entry, its player details and uploaded files are removed for good, and no email is sent.`}>
+                        {admin && c.draw_status === "none" && (e.status === "withdrawn" || e.status === "rejected") && (
+                          <ActionForm action={deleteTestEntry} className="mt-1" confirm={`Delete ${e.label} completely? Use this only for test registrations: the entry, its player details and uploaded files are removed for good, and no email is sent.`}>
                             <input type="hidden" name="entry" value={e.id} />
                             <button type="submit" className="text-xs text-destructive underline">Delete test entry</button>
                           </ActionForm>
@@ -208,10 +210,14 @@ async function CategoryAdmin({ params }: { params: PageProps<"/staff/tournaments
                 </p>
               );
             })()}
-            {c.draw_status === "none" && step("generate", "Make the draw")}
+            {c.draw_status === "none" && (block
+              ? <p className="basis-full rounded-lg border border-asa-warn/50 bg-asa-warn/10 p-3 text-sm"><b>Draw locked.</b> {block}</p>
+              : step("generate", "Make a draft draw"))}
             {c.draw_status === "draft" && step("publish", "Publish the draw")}
             {c.draw_status === "draft" && step("clear", "Throw away the draft", "outline", "Throw away this draft draw?")}
-            {c.draw_status === "published" && c.format === "groups_knockout" && !hasKnockout && step("advance", "Make the knockout from the group tables", "default", "Make the knockout now? The group results decide who goes through.")}
+            {c.draw_status === "published" && c.format === "groups_knockout" && !hasKnockout && (groupsDone(v.matches)
+              ? step("advance", "Make the knockout from the group tables", "default", "Make the knockout now? The group results decide who goes through.")
+              : <p className="basis-full text-sm text-muted-foreground">The knockout can be made when every group match has a result ({v.matches.filter((m) => m.kind === "group" && m.status === "finished").length} of {v.matches.filter((m) => m.kind === "group").length} played).</p>)}
             {c.draw_status === "draft" && approved.length > 1 && (
               <ActionForm action={swap} className="flex flex-wrap items-end gap-2">
                 <input type="hidden" name="category" value={cid} />

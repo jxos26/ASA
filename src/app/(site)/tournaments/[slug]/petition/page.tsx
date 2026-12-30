@@ -18,10 +18,11 @@ async function Petition({ params, searchParams }: PageProps<"/tournaments/[slug]
   const db = await asa();
   const [{ data: reg }, { data: cats }] = await Promise.all([
     db.rpc("public_entries", { p_tournament: t.id }),
-    db.from("categories").select("id, name").eq("tournament_id", t.id).order("sort").order("name"),
+    db.from("categories").select("id, name, min_age, max_age").eq("tournament_id", t.id).order("sort").order("name"),
   ]);
   const registered = (reg ?? []) as { entry_id: string; category_id: string; label: string }[];
-  const groups = ((cats ?? []) as { id: string; name: string }[])
+  const groups = ((cats ?? []) as { id: string; name: string; min_age: number | null; max_age: number | null }[])
+    .filter((c) => c.min_age == null && c.max_age == null)   // levels only: age groups are checked against birth certificates
     .map((c) => ({ category: c.name, entries: registered.filter((r) => r.category_id === c.id).map((r) => ({ id: r.entry_id, label: r.label })) }))
     .filter((g) => g.entries.length);
   const open = !["draft", "completed", "cancelled"].includes(t.status) && (!t.petition_closes_at || new Date(t.petition_closes_at) > new Date());
@@ -29,7 +30,7 @@ async function Petition({ params, searchParams }: PageProps<"/tournaments/[slug]
 
   return (
     <>
-      <PageHead title="File a petition" lede={`${t.name}. If you believe a registered player is above the level of their category, tell the organizers here.`} />
+      <PageHead title="File a petition" lede={`${t.name}. If you believe a registered player is above the level of their category, tell the organizers here. Age groups have no petitions: the organizers check every player's birth certificate.`} />
       <div className="mx-auto w-full max-w-2xl space-y-6 px-4 py-10">
         {!open ? <p className="text-lg">Petitions for this tournament are closed. {back}</p>
           : !groups.length ? <p className="text-lg">No one is registered yet, so there is no one to petition. {back}</p> : (

@@ -1,171 +1,166 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { drawAll, publishAll } from "@/app/staff/actions";
 import { ActionForm } from "@/components/action-form";
-import { PetitionList, type Petition } from "@/components/staff/petition-list";
-import { Choice, Field } from "@/components/field";
-import { CategoryForm } from "@/components/staff/category-form";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { BIG_OUTLINE, BIG_PRIMARY, NotManager, StaffHead } from "@/components/staff/staff-page";
+import { Button } from "@/components/ui/button";
 import { asa } from "@/lib/asa";
-import { categoryFacts, FORMAT_LABEL, localInput, moment, posterUrl, STATUS_LABEL } from "@/lib/format";
-import { TOURNAMENT_COLUMNS } from "@/lib/public";
-import { requireStaff } from "@/lib/staff";
-import type { Category, Tournament, TournamentStatus } from "@/lib/types";
-import { drawAll, setStatus, updateTournament } from "../../actions";
+import { dateRange, moment } from "@/lib/format";
+import { drawChecks, stages } from "@/lib/stage";
+import { isPractice, tournamentPage } from "@/lib/staff-data";
 
-export const metadata: Metadata = { title: "Tournament" };
+export const metadata: Metadata = { title: "Tournament home" };
 
-// the same steps the database allows (asa.set_tournament_status); the database has the final say
-const NEXT: Record<TournamentStatus, TournamentStatus[]> = {
-  draft: ["upcoming", "registration_open", "cancelled"], upcoming: ["draft", "registration_open", "ongoing", "cancelled"],
-  registration_open: ["registration_closed", "cancelled"], registration_closed: ["registration_open", "ongoing", "cancelled"],
-  ongoing: ["completed", "cancelled"], completed: ["ongoing"], cancelled: ["draft"],
-};
+type Dash = { tournament_id: string; to_decide: number; unpaid: number; petitions_open: number; no_umpire: number; late: number };
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const daysTo = (ts: string) => Math.ceil((Date.parse(ts) - Date.now()) / 86400_000);
 
-
-async function Manage({ params }: { params: PageProps<"/staff/tournaments/[id]">["params"] }) {
+async function Home({ params, searchParams }: PageProps<"/staff/tournaments/[id]">) {
   const { id } = await params;
-  await requireStaff(`/staff/tournaments/${id}`);
+  const { d } = await tournamentPage(id, "");
+  if (!d.manage) return <NotManager />;
+  const { t, categories, counts } = d;
+  const base = `/staff/tournaments/${id}`;
   const db = await asa();
-  const { data } = await db.from("tournaments").select(TOURNAMENT_COLUMNS).eq("id", id).maybeSingle();
-  if (!data) notFound();
-  const t = data as Tournament;
-  const [{ data: manage }, { data: cats }] = await Promise.all([
-    db.rpc("can_manage", { t: id }),
-    db.from("categories").select("*").eq("tournament_id", id).order("sort").order("name"),
+  const [{ data: dash }, { data: ms }] = await Promise.all([
+    db.rpc("staff_dashboard"),
+    db.from("matches").select("status, court, scheduled_at, kind, category_id").in("category_id", categories.map((c) => c.id).concat("00000000-0000-0000-0000-000000000000")).is("archived_at", null),
   ]);
-  const categories = (cats ?? []) as Category[];
-  const { data: ents } = await db.from("entries").select("category_id, status").in("category_id", categories.map((c) => c.id).concat("00000000-0000-0000-0000-000000000000"));
-  const count = (c: string, s: string) => (ents ?? []).filter((e) => e.category_id === c && e.status === s).length;
-  const shown = t.is_public && t.status !== "draft";
-  const { data: pets } = manage ? await db.rpc("list_petitions", { p_tournament: id }) : { data: null };
-  const petitions = (pets ?? []) as Petition[];
+  const w = ((dash ?? []) as Dash[]).find((r) => r.tournament_id === id) ?? { to_decide: 0, unpaid: 0, petitions_open: 0, no_umpire: 0, late: 0 };
+  const published = new Set(categories.filter((c) => c.draw_status === "published").map((c) => c.id));
+  const matches = (ms ?? []).filter((m) => m.kind === "extra" || published.has(m.category_id));
+  const open = matches.filter((m) => m.status === "pending" || m.status === "ready");
+  const rows = categories.map((c) => ({ c, n: counts(c.id) }));
+  const withEntries = rows.filter((x) => x.n.approved + x.n.pending + x.n.waitlisted > 0);
+  const empty = rows.length - withEntries.length;
+  const short = withEntries.filter((x) => x.c.min_entries != null && x.n.approved < x.c.min_entries);
+  const drafts = categories.filter((c) => c.draw_status === "draft").length;
+  const checks = drawChecks(t, rows);
+  const unlocked = checks.every((c) => c.ok);
+  const steps = stages(t, {
+    categories: categories.length, drawn: categories.filter((c) => c.draw_status === "published").length, withEntries: withEntries.length,
+    scheduled: open.filter((m) => m.court && m.scheduled_at).length, open: open.length,
+    finished: matches.filter((m) => m.status === "finished").length, matches: matches.length,
+  });
+
+  // what to do next, most urgent first, each with the place it is done
+  const todo: { title: string; why: string; href: string; act: string; urgent?: boolean }[] = [];
+  if (w.late) todo.push({ title: `${plural(w.late, "match is", "matches are")} running late`, why: "Called more than 10 minutes ago", href: `${base}/control`, act: "Open Match Control", urgent: true });
+  if (w.no_umpire) todo.push({ title: `${plural(w.no_umpire, "match has", "matches have")} a court but no umpire`, why: "Assign umpires by court in Match Control", href: `${base}/control#umpires`, act: "Assign umpires", urgent: true });
+  if (w.to_decide) todo.push({ title: `Decide ${plural(w.to_decide, "entry", "entries")}`, why: "Approve, ask for a fix, or reject", href: `${base}/entries`, act: "Review entries" });
+  if (w.unpaid) todo.push({ title: `Collect ${plural(w.unpaid, "unpaid fee", "unpaid fees")}`, why: t.payment_info.trim() ? "Mark each one paid when the proof checks out" : "The How to pay box is still empty", href: t.payment_info.trim() ? `${base}/entries?tab=unpaid` : `${base}/settings#payment`, act: t.payment_info.trim() ? "See unpaid entries" : "Add payment details" });
+  if (w.petitions_open) todo.push({ title: `Decide ${plural(w.petitions_open, "petition", "petitions")}`, why: "Review each with due process", href: `${base}/petitions`, act: "Open petitions" });
+  if (short.length && !unlocked) todo.push({ title: "Plan for small categories", why: `${short.length} of ${withEntries.length} categories with entries are below their minimum`, href: "#health", act: "See categories" });
+  if (unlocked && withEntries.some((x) => x.c.draw_status === "none")) todo.push({ title: "Make the draws", why: "Every condition is met", href: "#draws", act: "Make draft draws" });
+  if (drafts) todo.push({ title: `Check and publish ${plural(drafts, "draft draw", "draft draws")}`, why: "Only staff see drafts", href: `${base}/categories`, act: "Check drafts" });
+
+  const sp = await searchParams;
+  const showEmpty = sp.show === "empty";
+  const health = showEmpty ? rows.filter((x) => !withEntries.includes(x)) : withEntries;
+  const regLine = t.status === "registration_open" && t.reg_closes_at
+    ? ` Registration closes ${moment(t.reg_closes_at)}, in ${plural(Math.max(0, daysTo(t.reg_closes_at)), "day", "days")}.` : "";
 
   return (
-    <div className="space-y-10">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-sm text-muted-foreground"><Link href="/staff/tournaments" className="underline">Tournaments</Link></p>
-          <h1 className="text-3xl font-extrabold [font-stretch:85%]">{t.name}</h1>
-          <p className="text-muted-foreground">{STATUS_LABEL[t.status]}{shown ? "" : ". Not shown to the public"}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href={`/staff/tournaments/${id}/control`} className={buttonVariants()}>Match Control</Link>
-          {manage && <a href="#petitions" className={buttonVariants({ variant: petitions.some((p) => p.status === "open") ? "destructive" : "outline" })}>
-            Petitions{petitions.some((p) => p.status === "open") ? ` (${petitions.filter((p) => p.status === "open").length} open)` : ""}</a>}
-          {shown && <Link href={`/tournaments/${t.slug}`} className={buttonVariants({ variant: "outline" })}>Public page</Link>}
-          {shown && <Link href={`/tv/${t.slug}`} className={buttonVariants({ variant: "outline" })}>TV board</Link>}
-        </div>
+    <div className="space-y-8">
+      <StaffHead title={t.name} practice={isPractice(t.name)} sub={<>{dateRange(t.starts_on, t.ends_on)}.{regLine}{!t.is_public && " Hidden from the public."}</>}>
+        {t.is_public && t.status !== "draft" && <Link href={`/tournaments/${t.slug}`} className={BIG_OUTLINE}>Public page</Link>}
+        {w.to_decide > 0 && <Link href={`${base}/entries`} className={BIG_PRIMARY}>Review {plural(w.to_decide, "entry", "entries")}</Link>}
+      </StaffHead>
+
+      <ol aria-label="Tournament stages" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        {steps.map((s) => (
+          <li key={s.label} aria-current={s.state === "now" ? "step" : undefined}
+            className={`border-t-[6px] pt-2 ${s.state === "done" ? "border-asa-ok" : s.state === "now" ? "border-asa-navy" : "border-muted"}`}>
+            <span className="block font-bold">{s.label}</span>
+            <span className={`text-sm ${s.state === "now" ? "font-semibold" : "text-muted-foreground"}`}>{s.note}</span>
+          </li>
+        ))}
+      </ol>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
+        <section aria-labelledby="todo-h">
+          <h2 id="todo-h" className="mb-3 text-xl font-bold">Do these next</h2>
+          {todo.length ? (
+            <ol className="divide-y rounded-xl border bg-card">
+              {todo.map((x) => (
+                <li key={x.title} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                  <div className="min-w-0 flex-1 basis-60">
+                    <p className="flex items-center gap-2 font-semibold">{x.urgent && <span aria-hidden className="size-2.5 rounded-full bg-red-600" />}{x.title}</p>
+                    <p className="text-sm text-muted-foreground">{x.why}</p>
+                  </div>
+                  <Link href={x.href} className="inline-flex min-h-11 items-center font-semibold text-asa-link underline underline-offset-2">{x.act}</Link>
+                </li>
+              ))}
+            </ol>
+          ) : <p className="rounded-xl border bg-card p-5 text-muted-foreground">Nothing needs you right now.</p>}
+        </section>
+
+        <section id="draws" aria-labelledby="draws-h" className="scroll-mt-4">
+          <h2 id="draws-h" className="mb-3 text-xl font-bold">{unlocked ? "Draws can be made" : "Draws are locked"}</h2>
+          <div className="space-y-3 rounded-xl border bg-card p-4">
+            <p>{unlocked ? "Every condition is met:" : "You can make draws when all of these are done:"}</p>
+            <ul className="space-y-1.5">
+              {checks.map((c) => (
+                <li key={c.text} className="flex gap-2"><span className={`w-14 shrink-0 text-sm font-bold ${c.ok ? "text-asa-ok" : "text-asa-warn"}`}>{c.ok ? "Done" : "Not yet"}</span><span>{c.text}</span></li>
+              ))}
+            </ul>
+            <ActionForm action={drawAll} confirm="Make a draft draw for every ready category? Only staff see drafts until you publish them." className="grid gap-2">
+              <input type="hidden" name="id" value={id} />
+              <Button type="submit" disabled={!unlocked} className="min-h-11 w-full">Make draft draws</Button>
+            </ActionForm>
+            {drafts > 0 && (
+              <ActionForm action={publishAll} confirm={`Publish ${plural(drafts, "draft draw", "draft draws")}? Players see them right away.`} className="grid gap-2">
+                <input type="hidden" name="id" value={id} />
+                <Button type="submit" variant="outline" className="min-h-11 w-full">Publish {plural(drafts, "checked draft", "checked drafts")}</Button>
+              </ActionForm>
+            )}
+            <p className="text-xs text-muted-foreground">Drafts are seen only by staff. Check each on its category page, swap places if needed, then publish.</p>
+          </div>
+        </section>
       </div>
 
-      {manage && (
-        <section className="rounded-lg border bg-card p-5">
-          <h2 className="mb-3 text-xl font-bold">Status</h2>
-          <ActionForm action={setStatus} className="flex flex-wrap items-end gap-3">
-            <input type="hidden" name="id" value={t.id} /><input type="hidden" name="version" value={t.version} />
-            <Choice label="Change to" name="status" options={NEXT[t.status].map((s) => [s, STATUS_LABEL[s]])} />
-            <Field label="Reason (needed for cancelling)" name="reason" className="min-w-64 flex-1" />
-            <Button type="submit">Change status</Button>
-          </ActionForm>
-        </section>
-      )}
-
-      <section>
+      <section id="health" aria-labelledby="health-h" className="scroll-mt-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-bold">Categories</h2>
-          {manage && categories.some((c) => c.draw_status === "none" && count(c.id, "approved") > 1) && (
-            <ActionForm action={drawAll} confirm="Make and publish the draw of every category that has players and no draw yet? Players see the draws right away." className="flex items-center gap-2">
-              <input type="hidden" name="id" value={t.id} />
-              <span className="text-sm text-muted-foreground">{categories.filter((c) => c.draw_status === "none" && count(c.id, "approved") > 1).length} categories ready for a draw</span>
-              <Button type="submit" size="sm">Make and publish all draws</Button>
-            </ActionForm>
-          )}
+          <h2 id="health-h" className="text-xl font-bold">Category health</h2>
+          <div role="group" aria-label="Show categories" className="flex gap-1.5">
+            <Link href={`${base}#health`} aria-current={!showEmpty ? "true" : undefined} className={!showEmpty ? BIG_PRIMARY : BIG_OUTLINE}>Has entries ({withEntries.length})</Link>
+            <Link href={`${base}?show=empty#health`} aria-current={showEmpty ? "true" : undefined} className={showEmpty ? BIG_PRIMARY : BIG_OUTLINE}>No entries ({empty})</Link>
+          </div>
         </div>
-        {categories.length ? (
-          <ul className="divide-y rounded-lg border bg-card">
-            {categories.map((c) => (
-              <li key={c.id}>
-                <Link href={`/staff/tournaments/${id}/categories/${c.id}`} className="flex flex-wrap items-baseline justify-between gap-2 p-4 hover:bg-accent">
-                  <span><span className="font-semibold">{c.name}</span> <span className="text-sm text-muted-foreground">{categoryFacts(c)}, {FORMAT_LABEL[c.format]}</span></span>
-                  <span className="text-sm text-muted-foreground">
-                    {count(c.id, "approved")} approved, {count(c.id, "pending")} to decide{count(c.id, "waitlisted") ? `, ${count(c.id, "waitlisted")} waiting` : ""}. Draw: {c.draw_status === "none" ? "not made" : c.draw_status}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : <p className="text-muted-foreground">No categories yet.</p>}
-        {manage && (
-          <details className="mt-4 rounded-lg border bg-card p-5">
-            <summary className="cursor-pointer font-semibold">Add a category</summary>
-            <div className="mt-4"><CategoryForm tournament={id} /></div>
-          </details>
-        )}
+        {showEmpty && empty > 0 && <p className="mb-3 rounded-lg border border-asa-warn/40 bg-asa-warn/10 p-3 text-sm">{plural(empty, "category has", "categories have")} no entries yet. Merge, lower the minimum or close them before players pay.</p>}
+        <div className="overflow-x-auto rounded-xl border bg-card">
+          <table className="w-full min-w-[36rem] text-sm">
+            <caption className="sr-only">Entries per category against the minimum</caption>
+            <thead className="border-b text-left text-muted-foreground">
+              <tr><th scope="col" className="p-3">Category</th><th scope="col" className="p-3">Entries</th><th scope="col" className="p-3">To reach the minimum</th><th scope="col" className="p-3">Draw</th></tr>
+            </thead>
+            <tbody>
+              {health.map(({ c, n }) => {
+                const goal = c.min_entries ?? c.capacity, pct = Math.min(100, Math.round((100 * n.approved) / Math.max(1, goal)));
+                return (
+                  <tr key={c.id} className="border-b last:border-0">
+                    <th scope="row" className="p-3 text-left font-semibold"><Link href={`${base}/categories/${c.id}`} className="hover:underline">{c.name}</Link></th>
+                    <td className="p-3">
+                      <div className="flex items-center gap-3">
+                        <div aria-hidden className="h-2 flex-1 rounded-full bg-muted"><div className={`h-2 rounded-full ${c.min_entries != null && n.approved >= c.min_entries ? "bg-asa-ok" : "bg-asa-link"}`} style={{ width: `${pct}%` }} /></div>
+                        <span className="w-32 tabular-nums">{n.approved} of {goal}{n.pending ? `, ${n.pending} to decide` : ""}</span>
+                      </div>
+                    </td>
+                    <td className="p-3">{c.min_entries == null ? "No minimum" : n.approved >= c.min_entries ? "Met" : `${c.min_entries - n.approved} more`}</td>
+                    <td className="p-3">{c.draw_status === "none" ? "Not made" : c.draw_status === "draft" ? "Draft" : "Published"}</td>
+                  </tr>
+                );
+              })}
+              {!health.length && <tr><td colSpan={4} className="p-4 text-muted-foreground">{showEmpty ? "Every category has entries." : "No entries yet."}</td></tr>}
+            </tbody>
+          </table>
+        </div>
       </section>
-
-      {manage && (
-        <section id="petitions" className="scroll-mt-4">
-          <h2 className="mb-1 text-xl font-bold">Petitions{petitions.some((p) => p.status === "open") ? ` (${petitions.filter((p) => p.status === "open").length} open)` : ""}</h2>
-          <p className="mb-3 text-sm text-muted-foreground">Players file these from the public tournament page{t.petition_closes_at ? ` until ${moment(t.petition_closes_at)}` : " (set a petition deadline below)"}. Only organizers see them.</p>
-          <PetitionList petitions={petitions} />
-        </section>
-      )}
-
-      {manage && (
-        <section className="rounded-lg border bg-card p-5">
-          <h2 className="mb-3 text-xl font-bold">Details and registration</h2>
-          <ActionForm action={updateTournament} className="grid gap-3 sm:grid-cols-2">
-            <input type="hidden" name="id" value={t.id} /><input type="hidden" name="version" value={t.version} />
-            <Field label="Name" name="name" required defaultValue={t.name} className="sm:col-span-2" />
-            <div className="grid gap-1.5 sm:col-span-2"><label htmlFor="desc" className="text-sm font-medium">Description for players</label>
-              <Textarea id="desc" name="description" defaultValue={t.description} rows={4} /></div>
-            <Field label="Venue" name="venue" defaultValue={t.venue} className="sm:col-span-2" />
-            <Field label="Entry fee, short (shown on the cards)" name="fee_note" maxLength={200} defaultValue={t.fee_note} placeholder="₱950 first entry, ₱850 second" className="sm:col-span-2" />
-            <div className="grid gap-1.5 sm:col-span-2"><label htmlFor="payinfo" className="text-sm font-medium">How to pay (shown on the registration form and in the approval email)</label>
-              <Textarea id="payinfo" name="payment_info" maxLength={1000} defaultValue={t.payment_info} rows={3} placeholder={"GCash: 0917 000 0000 (Juan Dela Cruz)\nBDO: 0000 0000 0000 (Arimao Sports Academy)"} /></div>
-            <div className="grid gap-1.5 sm:col-span-2">
-              <label htmlFor="payment_qr" className="text-sm font-medium">Payment QR code (GCash or bank QR picture, shown with How to pay)</label>
-              <input id="payment_qr" name="payment_qr" type="file" accept="image/jpeg,image/png,image/webp" className="text-sm file:mr-3 file:rounded-md file:border file:bg-muted file:px-3 file:py-1.5" />
-              {t.payment_qr_path && (
-                <span className="flex flex-wrap gap-3 text-sm">
-                  <a href={posterUrl(t.payment_qr_path)!} target="_blank" rel="noreferrer" className="text-asa-link underline">See the current QR</a>
-                  <label className="flex items-center gap-1.5"><input type="checkbox" name="remove_payment_qr" className="size-4" /> Remove it</label>
-                </span>
-              )}
-            </div>
-            <Field label="First day" name="starts_on" type="date" defaultValue={t.starts_on ?? ""} />
-            <Field label="Last day" name="ends_on" type="date" defaultValue={t.ends_on ?? ""} />
-            <Field label="Play starts at (Manila time)" name="start_time" type="time" defaultValue={t.start_time?.slice(0, 5) ?? ""} />
-            <div className="grid gap-1.5">
-              <label htmlFor="poster" className="text-sm font-medium">Poster (JPG, PNG or WebP, under 3.5 MB)</label>
-              <input id="poster" name="poster" type="file" accept="image/jpeg,image/png,image/webp" className="text-sm file:mr-3 file:rounded-md file:border file:bg-muted file:px-3 file:py-1.5" />
-              {t.poster_path && (
-                <span className="flex flex-wrap gap-3 text-sm">
-                  <a href={posterUrl(t.poster_path)!} target="_blank" rel="noreferrer" className="text-asa-link underline">See the current poster</a>
-                  <label className="flex items-center gap-1.5"><input type="checkbox" name="remove_poster" className="size-4" /> Remove it</label>
-                </span>
-              )}
-            </div>
-            <Field label="Registration opens (Manila time)" name="reg_opens_at" type="datetime-local" defaultValue={localInput(t.reg_opens_at)} />
-            <Field label="Registration closes (Manila time)" name="reg_closes_at" type="datetime-local" defaultValue={localInput(t.reg_closes_at)} />
-            <Field label="Petitions close (Manila time)" name="petition_closes_at" type="datetime-local" defaultValue={localInput(t.petition_closes_at)} />
-            <span aria-hidden className="hidden sm:block" />
-            <Field label="Minutes per match (for scheduling)" name="match_minutes" type="number" min={10} max={180} defaultValue={t.match_minutes} />
-            <Field label="Number of courts (for the TV boards and Match Control)" name="court_count" type="number" min={1} max={40} defaultValue={t.court_count} />
-            <Field label="Keep ID photos for (days after the event)" name="photo_keep_days" type="number" min={1} max={30} defaultValue={t.photo_keep_days} />
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="is_public" defaultChecked={t.is_public} className="size-4" /> Show on the public website</label>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="require_id_photo" defaultChecked={t.require_id_photo} className="size-4" /> Ask each player for an ID photo</label>
-            <p className="text-sm text-muted-foreground sm:col-span-2">Scoring: best of {t.rules.bestOf}, games to {t.rules.points}{t.rules.cap > t.rules.points ? `, win by 2, ${t.rules.cap} caps` : ""}. Only the administrator can change it.</p>
-            <div className="sm:col-span-2"><Button type="submit">Save details</Button></div>
-          </ActionForm>
-        </section>
-      )}
     </div>
   );
 }
 
-export default function TournamentAdmin({ params }: PageProps<"/staff/tournaments/[id]">) {
-  return <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}><Manage params={params} /></Suspense>;
+export default function TournamentHome(props: PageProps<"/staff/tournaments/[id]">) {
+  return <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}><Home {...props} /></Suspense>;
 }
