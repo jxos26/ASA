@@ -1,4 +1,4 @@
-import { MatchTimer, ShuttleMark } from "@/components/live-match";
+import { MatchTimer, RECEIVER, ShuttleMark } from "@/components/live-match";
 import { roundName, when } from "@/lib/format";
 import { currentServe, playersOf } from "@/lib/serve";
 import type { Match } from "@/lib/types";
@@ -34,9 +34,10 @@ function SideNames({ label, side, m, big }: { label: string; side: 1 | 2; m: Mat
         const receiving = known && s.receiver.side === side && (names.length < 2 || s.receiver.player === p);
         return (
           <span key={p} className="flex min-w-0 items-center gap-2">
-            <span className="truncate">{n}</span>
-            {serving && <ShuttleMark className={`${big ? "size-[0.8em]" : "size-[0.85em]"} text-asa-yellow`} />}
-            {receiving && <ShuttleMark receiver className={`${big ? "size-[0.8em]" : "size-[0.85em]"} text-white/80`} />}
+            <span className={`truncate ${receiving ? RECEIVER : ""}`}>{n}</span>
+            {serving && <ShuttleMark className={big ? "h-[0.8em]" : "h-[0.85em]"} />}
+            {serving && <span className="sr-only">(serving)</span>}
+            {receiving && <span className="sr-only">(receiving)</span>}
           </span>
         );
       })}

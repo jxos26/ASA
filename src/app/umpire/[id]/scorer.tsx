@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
-import { MatchTimer, ShuttleMark } from "@/components/live-match";
+import { MatchTimer, RECEIVER, ShuttleMark } from "@/components/live-match";
 import { Button } from "@/components/ui/button";
 import { gameState, matchState } from "@/lib/scoring";
 import { playersOf, serveNow, type Serve, type ServeGame, type Side } from "@/lib/serve";
@@ -153,10 +153,9 @@ export function Scorer({ match }: { match: UmpireMatch }) {
                     return (
                       <span key={p} className={`flex items-center justify-center gap-2 text-lg leading-tight ${serving || receiving ? "font-bold" : "font-medium text-white/85"}`}>
                         {doubles && <span className="w-12 text-right text-xs font-normal text-white/55">{row === 0 ? "Right" : "Left"}</span>}
-                        <span>{doubles ? people[i][p] ?? names[i] : names[i]}</span>
+                        <span className={receiving ? RECEIVER : ""}>{doubles ? people[i][p] ?? names[i] : names[i]}</span>
                         <span className="w-12 text-left">
-                          {serving && <ShuttleMark className="size-6 text-asa-yellow" />}
-                          {receiving && <ShuttleMark receiver className="size-6 text-white" />}
+                          {serving && <ShuttleMark className="h-6" />}
                         </span>
                       </span>
                     );
@@ -172,8 +171,8 @@ export function Scorer({ match }: { match: UmpireMatch }) {
 
       <footer className="grid gap-3 px-4 pb-5">
         <p className="flex items-center justify-center gap-4 text-xs text-white/60">
-          <span className="flex items-center gap-1"><ShuttleMark className="size-4 text-asa-yellow" /> serving</span>
-          <span className="flex items-center gap-1"><ShuttleMark receiver className="size-4" /> receiving</span>
+          <span className="flex items-center gap-1"><ShuttleMark className="h-4" /> serving</span>
+          <span className={RECEIVER}>receiving</span>
           {games.length > 0 && <span>Games: {games.map((g) => g.join("-")).join(", ")}</span>}
         </p>
         {problem && (

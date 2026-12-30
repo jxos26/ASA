@@ -2,17 +2,22 @@
 
 import { useEffect, useState } from "react";
 
-/** A small shuttlecock: marks the server (solid) and the receiver (outline) beside their names. */
-export function ShuttleMark({ receiver = false, className = "" }: { receiver?: boolean; className?: string }) {
+/** The ASA shuttle (public/brand/shuttle.svg) drawn small: same feathers and cork, without the brush texture and
+ *  feather lines (invisible at icon size). Marks the server beside their name. Size it by height (h-4, h-[0.85em]). */
+export function ShuttleMark({ className = "" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className={`inline-block shrink-0 ${className}`}>
-      <g fill={receiver ? "none" : "currentColor"} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
-        <path d="M6 3 L18 3 L14.5 14 L9.5 14 Z" />
-        <circle cx="12" cy="18" r="3.4" />
-      </g>
+    <svg viewBox="36 26 478 362" aria-hidden="true" className={`inline-block aspect-[478/362] w-auto shrink-0 ${className}`}>
+      <path d="M440 215.5Q360.4 81.2 324.2 33.1A21 21 0 0 0 291.1 59Q329 105.8 440 215.5Z" fill="#8FB962" />
+      <path d="M440 230.5Q249.9 97.2 171.5 53.8A30 30 0 0 0 143.4 106.8Q223.2 147.5 440 230.5Z" fill="#E35852" />
+      <path d="M440 245.5Q176.4 195.6 73.2 186.8A33 33 0 0 0 68.6 252.6Q172.1 258.2 440 245.5Z" fill="#3AA3E8" />
+      <path d="M440 260.5Q239.1 308.4 163.6 334.5A25 25 0 0 0 180.7 381.5Q255.3 353 440 260.5Z" fill="#8C409A" />
+      <path d="M436 196h14v84h-14zM456 192h10a46 46 0 0 1 0 92h-10z" fill="#E5E32B" />
     </svg>
   );
 }
+
+/** The receiver's name gets this highlight (the server gets the shuttle). For dark backgrounds. */
+export const RECEIVER = "rounded bg-white/20 px-1.5 text-white";
 
 /** Time since play started, mm:ss (h:mm:ss after an hour), in red, ticking every second. */
 export function MatchTimer({ since, className = "" }: { since: string | null; className?: string }) {

@@ -27,7 +27,7 @@ export default async function SiteLayout({ children }: LayoutProps<"/">) {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3">
           <Link href="/" className="flex items-center gap-3 rounded focus-visible:outline-2 focus-visible:outline-asa-yellow">
             <Logo height={34} priority />
-            <span className="text-lg leading-tight font-extrabold tracking-tight [font-stretch:85%]">Arimao Sports Academy</span>
+            <span className="font-brand text-[13px] leading-tight font-semibold tracking-[0.2em] uppercase sm:text-sm">Arimao Sports Academy</span>
           </Link>
           <nav aria-label="Main" className="-mx-2 flex flex-wrap items-center text-sm font-medium">
             {NAV.map((n) => (
@@ -48,7 +48,7 @@ export default async function SiteLayout({ children }: LayoutProps<"/">) {
             <Link href="/" className="flex items-center gap-3 rounded text-white focus-visible:outline-2 focus-visible:outline-asa-yellow">
               <Logo height={32} />
               <span className="leading-tight">
-                <span className="block text-base font-extrabold [font-stretch:85%]">Arimao Sports Academy</span>
+                <span className="font-brand block text-[13px] font-semibold tracking-[0.2em] uppercase">Arimao Sports Academy</span>
                 <span className="block text-white/70">Legends start here.</span>
               </span>
             </Link>

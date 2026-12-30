@@ -118,8 +118,8 @@ async function Tournament({ params, searchParams }: PageProps<"/tournaments/[slu
         {v && (
           <section id="category" aria-labelledby="cat-h" className="scroll-mt-16 space-y-6">
             <div>
-              <h2 id="cat-h" className="flex items-center gap-2 text-4xl font-extrabold italic uppercase [font-stretch:75%] md:text-5xl">
-                <ShuttleMark className="size-8 text-asa-yellow" />{v.category.name}
+              <h2 id="cat-h" className="flex items-baseline gap-3 text-4xl font-extrabold italic uppercase [font-stretch:75%] md:text-5xl">
+                <ShuttleMark className="h-[0.8em]" />{v.category.name}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">{categoryFacts(v.category)}. {FORMAT_LABEL[v.category.format]}{v.category.requirements ? `. ${v.category.requirements}` : ""}</p>
               {before && (
