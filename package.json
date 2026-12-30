@@ -7,11 +7,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --no-warnings tests/scoring.test.ts && node --no-warnings tests/serve.test.ts && node --no-warnings tests/schedule.test.ts && node --no-warnings tests/db.test.mjs"
+    "test": "node --no-warnings tests/scoring.test.ts && node --no-warnings tests/serve.test.ts && node --no-warnings tests/schedule.test.ts && node --no-warnings tests/offline-save.test.ts && node --no-warnings tests/db.test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.25.0",
     "@base-ui/react": "^1.10.0",
+    "@sentry/nextjs": "^11.30.0",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.121.0",
     "class-variance-authority": "^0.7.1",

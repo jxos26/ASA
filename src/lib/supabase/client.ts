@@ -10,6 +10,6 @@ export function explain(error: { code?: string; message: string } | null) {
   if (!error) return null;
   if (error.code === "PT409") return { stale: true, message: error.message };
   if (error.code === "PT403") return { stale: false, message: error.message };
-  if (/fetch|network/i.test(error.message)) return { stale: false, message: "No connection. The score is kept on this phone and saves with your next tap or when you confirm the result." };
+  if (/fetch|network/i.test(error.message)) return { stale: false, message: "No connection. The score is kept on this phone and sends by itself when the connection is back." };
   return { stale: false, message: error.message };
 }

@@ -2,15 +2,28 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { MatchTimer, RECEIVER, ShuttleMark } from "@/components/live-match";
 import { Button } from "@/components/ui/button";
 import { gameState, matchState } from "@/lib/scoring";
 import { playersOf, serveNow, type Serve, type ServeGame, type Side } from "@/lib/serve";
+import { latestSender } from "@/lib/offline-save";
 import { createClient, explain } from "@/lib/supabase/client";
 import { matchLabel, type UmpireMatch } from "../match";
 
 type Snap = { games: number[][]; serve: Serve };
+type Pending = Snap & { finish: boolean };          // the newest score not saved yet (also kept on the phone)
+
+/** The request never reached the database (no signal), as opposed to the database refusing it. */
+const offlineError = (e: { code?: string; message: string }) =>
+  (typeof navigator !== "undefined" && !navigator.onLine) || (!e.code && /fetch|network|load failed|timed? ?out|abort/i.test(e.message));
+
+/** Waits `ms`, or less if the phone says it is back online. */
+const waitForSignal = (ms: number) => new Promise<void>((resolve) => {
+  const done = () => { clearTimeout(t); window.removeEventListener("online", done); resolve(); };
+  const t = setTimeout(done, ms);
+  window.addEventListener("online", done);
+});
 
 // Tap a side to give it the point. Every change is saved to the database, which checks it again (asa.save_score),
 // together with the rally order, so the TV boards can show who serves. Saves go one at a time in order, each carrying
@@ -28,7 +41,13 @@ export function Scorer({ match }: { match: UmpireMatch }) {
   const [stale, setStale] = useState(false);
   const [saving, setSaving] = useState(0);
   const version = useRef(match.version);
-  const queue = useRef<Promise<boolean>>(Promise.resolve(true));
+  const [offline, setOffline] = useState(false);
+  const [unsent, setUnsent] = useState(false);
+  const [finishing, setFinishing] = useState(false);
+  const KEY = `asa-score-${match.match_id}`;
+  const keep = (p: Pending | null) => {
+    try { if (p) localStorage.setItem(KEY, JSON.stringify({ ...p, base: version.current })); else localStorage.removeItem(KEY); } catch { /* private mode: memory only */ }
+  };
 
   const state = matchState(games, rules);
   const complete = state.ok && state.complete;
@@ -48,26 +67,58 @@ export function Scorer({ match }: { match: UmpireMatch }) {
   const interval = !complete && !lastOver && Math.max(...cur) === half && Math.min(...cur) < half && Math.max(...before) < half;
   const deciding = idx === rules.bestOf - 1;
 
-  function save(next: number[][], finish: boolean, srv: Serve) {
-    queue.current = queue.current.then(async () => {
-      setSaving((n) => n + 1);
-      const { data, error } = await supabase.schema("asa").rpc("save_score", {
-        p_match: match.match_id, p_games: next, p_version: version.current, p_finish: finish, p_serve: srv,
-      });
-      setSaving((n) => n - 1);
-      const e = explain(error);
-      if (e) {
-        setProblem(e.message);
-        if (e.stale) setStale(true);
-        return false;
-      }
-      version.current = data as number;
-      setProblem(null);
-      void fetch("/api/scored", { method: "POST" }).catch(() => {});      // public pages and TVs show the point at once
-      return true;
+  // Offline scoring. Every save carries the WHOLE score (games and rally order) and the match version, so sending the
+  // newest score once is enough and can never count a point twice. Without signal the newest unsent score is kept
+  // (also on the phone, for a reload) and sent by itself when the connection is back; scoring goes on meanwhile.
+  const senderRef = useRef<ReturnType<typeof latestSender<Pending>> | null>(null);
+  const makeSender = () => {
+    const s = latestSender<Pending>({
+      send: async (p) => {
+        setSaving((n) => n + 1);
+        const { data, error } = await supabase.schema("asa").rpc("save_score", {
+          p_match: match.match_id, p_games: p.games, p_version: version.current, p_finish: p.finish, p_serve: p.serve,
+        });
+        setSaving((n) => n - 1);
+        if (error && offlineError(error)) return { ok: false, offline: true };
+        if (error) return { ok: false, offline: false, error };
+        version.current = data as number;
+        void fetch("/api/scored", { method: "POST" }).catch(() => {});      // public pages and TVs show the point at once
+        return { ok: true };
+      },
+      wait: waitForSignal,
+      onOffline: setOffline,
+      onSettled: () => {
+        setProblem(null);
+        if (s.waiting) keep(s.waiting); else { keep(null); setUnsent(false); }   // a newer score waits: store it against the new version
+      },
+      onError: (error) => {
+        const e = explain(error as { code?: string; message: string });
+        if (e) { setProblem(e.message); if (e.stale) setStale(true); }
+      },
     });
-    return queue.current;
+    return s;
+  };
+
+  function save(next: number[][], finish: boolean, srv: Serve) {
+    const p = { games: next, serve: srv, finish };
+    keep(p);
+    setUnsent(true);
+    senderRef.current ??= makeSender();             // made on the first save (a tap), never while drawing the screen
+    return senderRef.current.push(p);
   }
+
+  // an unsent score from before a reload: send it, unless someone changed the match from another phone meanwhile
+  useEffect(() => {
+    let saved: { games: number[][]; serve: Serve; finish: boolean; base: number } | null = null;
+    try { saved = JSON.parse(localStorage.getItem(KEY) ?? "null"); } catch { /* no storage on this phone */ }
+    if (!saved) return;
+    if (saved.base !== match.version) { keep(null); return; }
+    /* eslint-disable react-hooks/set-state-in-effect -- restoring the score kept on this phone, once */
+    setGames(saved.games);
+    setServe(saved.serve);
+    /* eslint-enable react-hooks/set-state-in-effect */
+    void save(saved.games, saved.finish, saved.serve);
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
 
   function change(next: number[][], srv: Serve) {
     setUndo((u) => [...u, { games, serve }]);
@@ -104,7 +155,10 @@ export function Scorer({ match }: { match: UmpireMatch }) {
   }
 
   async function finish() {
-    if (await save(games, true, serve)) router.push("/umpire");
+    setFinishing(true);
+    const ok = await save(games, true, serve);       // without signal this waits until the result is sent
+    setFinishing(false);
+    if (ok) router.push("/umpire");
   }
 
   const prevWinner = idx > 0 ? gameState(games[idx - 1][0], games[idx - 1][1], rules) : null;
@@ -184,9 +238,16 @@ export function Scorer({ match }: { match: UmpireMatch }) {
         )}
         <div className="grid grid-cols-2 gap-3">
           <Button variant="outline" className="h-12 border-white/40 bg-transparent text-white hover:bg-white/10" onClick={takeBack} disabled={!undo.length || stale}>Undo last point</Button>
-          <Button className="h-12 bg-asa-yellow text-asa-navy hover:bg-asa-yellow/90" onClick={finish} disabled={!complete || stale || saving > 0}>Confirm result</Button>
+          <Button className="h-12 bg-asa-yellow text-asa-navy hover:bg-asa-yellow/90" onClick={finish} disabled={!complete || stale || finishing || (saving > 0 && !offline)}>
+            {finishing && offline ? "Result kept: sends when online" : finishing ? "Confirming…" : "Confirm result"}
+          </Button>
         </div>
-        <p className="text-center text-xs text-white/60">{saving > 0 ? "Saving…" : problem ? "Not saved yet" : "Saved"}</p>
+        {offline && (
+          <p role="status" className="rounded-lg bg-asa-yellow px-3 py-2 text-center text-sm font-bold text-asa-navy">
+            No signal. Keep scoring: the score is kept on this phone and sends by itself when the connection is back.
+          </p>
+        )}
+        <p className="text-center text-xs text-white/60" aria-live="polite">{offline ? "Offline: not sent yet" : saving > 0 ? "Saving…" : unsent || problem ? "Not saved yet" : "Saved"}</p>
       </footer>
     </main>
   );

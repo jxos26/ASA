@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, ClipboardCheck, Gavel, Home, LayoutGrid, MonitorPlay, Settings, Trophy, UserCheck, Users, Whistle, type LucideIcon } from "lucide-react";
+import { CalendarClock, ClipboardCheck, Gavel, History, Home, LayoutGrid, MonitorPlay, Settings, Trophy, UserCheck, Users, Whistle, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -37,6 +37,7 @@ function tournamentItems(id: string, t?: NavTournament): Item[] {
     { href: `${b}/check-in`, label: "Check-in", short: "Check-in", icon: UserCheck },
     { href: `${b}/petitions`, label: "Petitions", short: "Petitions", icon: Gavel, count: t?.petitions_open },
     { href: `${b}/settings`, label: "Settings", short: "Settings", icon: Settings },
+    { href: `${b}/history`, label: "History", short: "History", icon: History },
   ];
 }
 
