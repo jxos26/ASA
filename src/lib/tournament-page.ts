@@ -1,6 +1,7 @@
 import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
+import { clubLine } from "@/lib/format";
 import { cachedTournament } from "@/lib/public-cache";
 import { asa } from "@/lib/asa";
 import { publicTournament } from "@/lib/public";
@@ -54,6 +55,8 @@ async function loadRaw(slug: string) {
 
 /** The TV boards: the tournament and its categories, cached like the public pages for signed-out screens. */
 export async function loadBoard(slug: string) {
-  const { t, view } = await loadRaw(slug);
-  return { t, ...view };
+  const { t, view, reg } = await loadRaw(slug);
+  // each entry's club(s), shown under the names on the court TVs
+  const clubs = Object.fromEntries((reg as Registered[]).map((r) => [r.entry_id, clubLine(r.clubs)]).filter(([, c]) => c));
+  return { t, ...view, clubs };
 }

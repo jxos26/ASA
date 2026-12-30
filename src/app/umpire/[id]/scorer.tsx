@@ -11,6 +11,62 @@ import { latestSender } from "@/lib/offline-save";
 import { createClient, explain } from "@/lib/supabase/client";
 import { matchLabel, type UmpireMatch } from "../match";
 
+// The no-show wait: before game 1, if a side has not arrived, the umpire starts it. At 0:00 it disappears; the umpire
+// asks the players whether to wait or claim the walkover (an organizer records walkovers). Kept on this phone so a
+// reload does not reset it.
+const WAIT_MIN = 5;
+const clockNow = () => Date.now();
+type Wait = { side: 1 | 2; until: number } | null;
+
+function NoShowWait({ matchId, names }: { matchId: string; names: string[] }) {
+  const key = `asa-wait-${matchId}`;
+  const [wait, setWait] = useState<Wait>(null);
+  const [now, setNow] = useState(0);
+  const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    try { const w = JSON.parse(localStorage.getItem(key) ?? "null"); if (w?.until) setWait(w); } catch { /* no storage: memory only */ }   // eslint-disable-line react-hooks/set-state-in-effect
+  }, [key]);
+  useEffect(() => {
+    if (!wait) return;
+    const tick = () => setNow(clockNow());
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [wait]);
+  const save = (w: Wait) => {
+    setWait(w); setAsking(false);
+    try { if (w) localStorage.setItem(key, JSON.stringify(w)); else localStorage.removeItem(key); } catch { /* private mode */ }
+  };
+
+  if (!wait) {
+    return asking ? (
+      <div className="mx-4 mt-3 grid gap-2 rounded-lg border border-white/25 p-3">
+        <p className="font-semibold">Who has not arrived? They get {WAIT_MIN} minutes.</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {([1, 2] as const).map((s) => <Button key={s} variant="outline" className="min-h-12 whitespace-normal text-asa-navy" onClick={() => save({ side: s, until: clockNow() + WAIT_MIN * 60_000 })}>Waiting for {names[s - 1]}</Button>)}
+        </div>
+        <button type="button" className="min-h-11 text-sm underline" onClick={() => setAsking(false)}>Never mind, everyone is here</button>
+      </div>
+    ) : (
+      <button type="button" onClick={() => setAsking(true)} className="mx-4 mt-3 min-h-11 rounded-lg border border-white/30 px-3 text-sm font-semibold text-white/90 hover:bg-white/10">
+        A side has not arrived? Start the {WAIT_MIN}-minute wait
+      </button>
+    );
+  }
+
+  const left = Math.ceil((wait.until - (now || clockNow())) / 1000);
+  if (left <= 0) return null;          // time is up: the timer just goes away; the umpire asks the players and goes on
+  const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  const absent = names[wait.side - 1];
+  return (
+    <div role="timer" aria-live="off" className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-asa-yellow px-4 py-3 text-asa-navy">
+      <p className="font-semibold">Waiting for {absent}</p>
+      <span className="text-3xl font-extrabold tabular-nums" aria-label={`${Math.floor(left / 60)} minutes ${left % 60} seconds left`}>{mmss(left)}</span>
+      <Button className="min-h-11 bg-asa-navy text-white" onClick={() => save(null)}>They arrived</Button>
+    </div>
+  );
+}
+
 type Snap = { games: number[][]; serve: Serve };
 type Pending = Snap & { finish: boolean };          // the newest score not saved yet (also kept on the phone)
 
@@ -28,7 +84,7 @@ const waitForSignal = (ms: number) => new Promise<void>((resolve) => {
 // Tap a side to give it the point. Every change is saved to the database, which checks it again (asa.save_score),
 // together with the rally order, so the TV boards can show who serves. Saves go one at a time in order, each carrying
 // the match version, so a second phone can never silently overwrite this one.
-export function Scorer({ match }: { match: UmpireMatch }) {
+export function Scorer({ match, clubs = ["", ""] }: { match: UmpireMatch; clubs?: [string, string] }) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const rules = match.rules;
@@ -187,8 +243,10 @@ export function Scorer({ match }: { match: UmpireMatch }) {
         </p>
       )}
 
+      {needSetup && idx === 0 && !started && <NoShowWait matchId={match.match_id} names={names} />}
+
       {needSetup ? (
-        <ServeSetup key={idx} game={idx + 1} names={names} people={people} doubles={doubles}
+        <ServeSetup key={idx} game={idx + 1} names={names} people={people} doubles={doubles} clubs={clubs} category={`${match.category}, ${matchLabel(match)}`}
           first={prevWinner === 2 ? 2 : 1} prev={idx > 0 ? games[idx - 1] : null} onStart={startGame} disabled={stale} />
       ) : (
         <div className="grid flex-1 grid-rows-2 gap-3 p-4">
@@ -215,6 +273,7 @@ export function Scorer({ match }: { match: UmpireMatch }) {
                       </span>
                     );
                   })}
+                  {clubs[i] && <span className="text-sm text-white/70">{clubs[i]}</span>}
                 </span>
                 <span className="text-[clamp(5rem,28vw,10rem)] leading-none font-extrabold tabular-nums [font-stretch:75%]">{cur[i]}</span>
                 <span className="text-sm text-white/75">Games won: {wins[i]}</span>
@@ -254,8 +313,8 @@ export function Scorer({ match }: { match: UmpireMatch }) {
 }
 
 /** Before each game: who serves first and, in doubles, which player of each side starts in the right service court. */
-function ServeSetup({ game, names, people, doubles, first, prev, onStart, disabled }: {
-  game: number; names: string[]; people: string[][]; doubles: boolean; first: Side; prev: number[] | null;
+function ServeSetup({ game, names, people, doubles, clubs, category, first, prev, onStart, disabled }: {
+  game: number; names: string[]; people: string[][]; doubles: boolean; clubs: [string, string]; category: string; first: Side; prev: number[] | null;
   onStart: (first: Side, right: [0 | 1, 0 | 1]) => void; disabled: boolean;
 }) {
   const [server, setServer] = useState<Side>(first);
@@ -264,12 +323,26 @@ function ServeSetup({ game, names, people, doubles, first, prev, onStart, disabl
   const on = "border-asa-yellow bg-asa-yellow text-asa-navy", off = "border-white/25 bg-white/5 text-white hover:bg-white/10";
   return (
     <div className="mx-auto grid w-full max-w-xl flex-1 content-center gap-6 p-4">
+      {game === 1 && (
+        <section aria-label="Announce the players" className="rounded-xl border border-white/20 bg-white/5 p-4">
+          <p className="font-semibold text-asa-yellow">Announce the players</p>
+          <p className="mb-3 text-sm text-white/70">{category}</p>
+          {([0, 1] as const).map((i) => (
+            <div key={i} className={i === 1 ? "mt-3 border-t border-white/15 pt-3" : ""}>
+              <p className="text-lg font-bold leading-snug">{doubles ? people[i].join(" and ") || names[i] : names[i]}</p>
+              <p className="text-white/75">{clubs[i] || "No club given"}</p>
+            </div>
+          ))}
+        </section>
+      )}
       {prev && <p className="text-center text-white/75">Game {game - 1} ended {prev[0]}-{prev[1]}. The winner usually serves first.</p>}
       <fieldset className="grid gap-2">
         <legend className="mb-2 font-semibold">Who serves first?</legend>
         <div className="grid grid-cols-2 gap-2">
           {([1, 2] as Side[]).map((s) => (
-            <button key={s} type="button" onClick={() => setServer(s)} aria-pressed={server === s} className={`${pick} ${server === s ? on : off}`}>{names[s - 1]}</button>
+            <button key={s} type="button" onClick={() => setServer(s)} aria-pressed={server === s} className={`${pick} ${server === s ? on : off}`}>
+              {names[s - 1]}{clubs[s - 1] && <span className="block text-sm font-normal opacity-80">{clubs[s - 1]}</span>}
+            </button>
           ))}
         </div>
       </fieldset>

@@ -20,7 +20,7 @@ export function ShuttleMark({ className = "" }: { className?: string }) {
 export const RECEIVER = "rounded bg-white/20 px-1.5 text-white";
 
 /** Time since play started, mm:ss (h:mm:ss after an hour), in red, ticking every second. */
-export function MatchTimer({ since, className = "" }: { since: string | null; className?: string }) {
+export function MatchTimer({ since, className = "", plain = false }: { since: string | null; className?: string; plain?: boolean }) {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     if (!since) return;
@@ -33,5 +33,5 @@ export function MatchTimer({ since, className = "" }: { since: string | null; cl
   const s = now == null ? 0 : Math.max(0, Math.floor((now - Date.parse(since)) / 1000));
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
   const text = `${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${String(sec).padStart(2, "0")}`;
-  return <span role="timer" aria-label={`Playing for ${text}`} className={`font-bold tabular-nums text-asa-red ${className}`}>{now == null ? "--:--" : text}</span>;
+  return <span role="timer" aria-label={`Playing for ${text}`} className={`font-bold tabular-nums ${plain ? "" : "text-asa-red"} ${className}`}>{now == null ? "--:--" : text}</span>;
 }

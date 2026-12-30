@@ -8,6 +8,7 @@ import { ActionForm } from "@/components/action-form";
 import { CategoryDraw } from "@/components/category-draw";
 import { Choice, Field } from "@/components/field";
 import { CategoryForm } from "@/components/staff/category-form";
+import { SectionTabs } from "@/components/staff/section-tabs";
 import { Button } from "@/components/ui/button";
 import { asa } from "@/lib/asa";
 import { rulebookGroups } from "@/lib/schedule";
@@ -91,15 +92,29 @@ async function CategoryAdmin({ params }: { params: PageProps<"/staff/tournaments
       <Button type="submit" variant={variant}>{label}</Button></ActionForm>
   );
 
-  return (
-    <div className="space-y-10">
-      <div>
-        <p className="text-sm text-muted-foreground"><Link href="/staff/tournaments" className="underline">Tournaments</Link> / <Link href={`/staff/tournaments/${id}`} className="underline">{t.name}</Link></p>
-        <h1 className="text-3xl font-extrabold [font-stretch:85%]">{c.name}</h1>
-        <p className="text-muted-foreground">{categoryFacts(c)}. {FORMAT_LABEL[c.format]}{c.format === "groups_knockout" ? ` (${c.group_count} groups, top ${c.advance} go through)` : ""}. {approved.length} of {c.capacity} places{c.min_entries ? `, at least ${c.min_entries} needed or it is dissolved` : ""}.</p>
-      </div>
+  const toDecide = entries.filter((e) => e.status === "pending").length;
+  const canAdd = manage && c.draw_status === "none";
+  const sections = [
+    { key: "list", label: "Entries", info: `${approved.length} approved${toDecide ? `, ${toDecide} to decide` : ""}` },
+    { key: "draw", label: "Draw", info: c.draw_status === "published" ? "Published" : c.draw_status === "draft" ? "Draft to check" : block ? "Locked" : "Ready to make" },
+    ...(manage ? [{ key: "set", label: "Settings", info: `${FORMAT_LABEL[c.format]}` }] : []),
+    ...(canAdd ? [{ key: "add", label: "Add a registration", info: "Walk-ins and Facebook" }] : []),
+  ];
+  const doubles = c.discipline === "doubles";
 
-      <section>
+  return (
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-3.5">
+        <div className="min-w-0">
+          <h1 className="text-3xl font-extrabold [font-stretch:85%]">{c.name}</h1>
+          <p className="mt-1.5 text-muted-foreground"><Link href={`/staff/tournaments/${id}/categories`} className="font-semibold text-asa-link underline">All categories</Link>.{" "}
+            {categoryFacts(c)}. {approved.length} of {c.capacity} places{c.min_entries ? `, at least ${c.min_entries} needed to run` : ""}.</p>
+        </div>
+        {canAdd && <a href="#add" className="inline-flex min-h-11 items-center rounded-lg bg-asa-navy px-4.5 font-bold text-white">Add a registration</a>}
+      </header>
+
+      <SectionTabs sections={sections} across label="Category sections" jump={{ "#add": "add", "#draw": "draw", "#list": "list" }}>
+      <section data-sec="list">
         <h2 className="mb-3 text-xl font-bold">Registrations</h2>
         {entries.length === 0 ? <p className="text-muted-foreground">No registrations yet.</p> : (
           <div className="overflow-x-auto rounded-lg border bg-card">
@@ -177,25 +192,43 @@ async function CategoryAdmin({ params }: { params: PageProps<"/staff/tournaments
             </table>
           </div>
         )}
-        {manage && c.draw_status === "none" && (
-          <details className="mt-4 rounded-lg border bg-card p-5">
-            <summary className="cursor-pointer font-semibold">Add a registration by hand</summary>
-            <ActionForm action={addEntry} className="mt-4 grid gap-3 sm:grid-cols-3">
-              <input type="hidden" name="category" value={cid} />
-              {(c.discipline === "doubles" ? [1, 2] : [1]).map((n) => (
-                <div key={n} className="contents">
-                  <Field label={n === 1 ? "Player" : "Partner"} name={`p${n}_name`} required />
-                  <Field label="Date of birth" name={`p${n}_birth`} type="date" required={c.min_age != null || c.max_age != null} />
-                  <Choice label="Gender" name={`p${n}_gender`} defaultValue="" options={[["", "Choose"], ["male", "Male"], ["female", "Female"]]} required={c.gender !== "open"} />
-                </div>
-              ))}
-              <div className="sm:col-span-3"><Button type="submit">Add</Button></div>
-            </ActionForm>
-          </details>
-        )}
       </section>
 
-      <section>
+      {canAdd && (
+        <section data-sec="add" aria-label="Add a registration" className="flex flex-col gap-5">
+          <div><h2 className="text-xl font-bold">Add a registration</h2>
+            <p className="mt-1 text-muted-foreground">For walk-ins and Facebook sign-ups. It asks for the same details as the public form. A full category puts them on the waiting list.</p></div>
+          <ActionForm action={addEntry} className="flex flex-col gap-5">
+            <input type="hidden" name="category" value={cid} />
+            {(doubles ? [1, 2] : [1]).map((n) => (
+              <fieldset key={n} className="grid gap-3 rounded-lg border p-4 sm:grid-cols-3">
+                <legend className="px-1 font-bold">{doubles ? `Player ${n}` : "Player"}</legend>
+                <Field label="Full name" name={`p${n}_name`} required autoComplete="off" />
+                <Field label="Date of birth" name={`p${n}_birth`} type="date" required={c.min_age != null || c.max_age != null} />
+                <Choice label="Gender" name={`p${n}_gender`} defaultValue="" options={[["", "Choose"], ["male", "Male"], ["female", "Female"]]} required={c.gender !== "open"} />
+                <Field label="Club or organization" name={`p${n}_club`} placeholder="None" />
+                <Field label="Address" name={`p${n}_address`} />
+                <Field label="Contact number" name={`p${n}_phone`} type="tel" />
+              </fieldset>
+            ))}
+            <fieldset className="grid gap-3 rounded-lg border p-4 sm:grid-cols-3">
+              <legend className="px-1 font-bold">Payment</legend>
+              <Choice label="Status" name="pay_how" defaultValue="" options={[["", "Not paid"], ["cash", "Paid in cash"], ["online", "Paid by QR or bank"]]} />
+              <Field label="Amount received (₱)" name="amount" type="number" min={0} step={1} placeholder="0" />
+              <Field label="Note (optional)" name="note" placeholder="Paid to Coach Ben" />
+            </fieldset>
+            <fieldset className="grid gap-1 rounded-lg border p-4">
+              <legend className="px-1 font-bold">Consent</legend>
+              <input type="hidden" name="asks_consent" value="1" />
+              <label className="flex min-h-11 items-center gap-3"><input type="checkbox" name="consent" required className="size-5.5 accent-asa-navy" />The player or guardian agreed to the privacy notice</label>
+              <label className="flex min-h-11 items-center gap-3"><input type="checkbox" name="media" required className="size-5.5 accent-asa-navy" />They agreed to photos and videos being published</label>
+            </fieldset>
+            <div><Button type="submit" className="min-h-11 px-4.5">Add registration</Button></div>
+          </ActionForm>
+        </section>
+      )}
+
+      <section data-sec="draw">
         <h2 className="mb-3 text-xl font-bold">Draw</h2>
         {manage && (
           <div className="mb-5 flex flex-wrap items-start gap-3">
@@ -234,11 +267,12 @@ async function CategoryAdmin({ params }: { params: PageProps<"/staff/tournaments
       </section>
 
       {manage && (
-        <section className="rounded-lg border bg-card p-5">
+        <section data-sec="set">
           <h2 className="mb-3 text-xl font-bold">Category settings</h2>
           <CategoryForm tournament={id} c={c} />
         </section>
       )}
+      </SectionTabs>
     </div>
   );
 }

@@ -14,6 +14,7 @@ const SignUp = z.object({
   email: z.email("Enter your email address."),
   password: z.string().min(10, "Use a password of at least 10 characters."),
   role: z.enum(["umpire", "organizer", "coach"], "Choose your role."),
+  name: z.string().trim().max(120).optional(),
 });
 
 /**
@@ -27,7 +28,7 @@ export async function signUp(_prev: SignInState, form: FormData): Promise<SignIn
   const supabase = await createClient();
   const { error } = await supabase.auth.signUp({
     email: parsed.data.email, password: parsed.data.password,
-    options: { data: { role: parsed.data.role }, emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL ?? ""}/sign-in` },
+    options: { data: { role: parsed.data.role, ...(parsed.data.name ? { full_name: parsed.data.name } : {}) }, emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL ?? ""}/sign-in` },
   });
   if (error) return { error: error.message, email };
   return { done: true, email };

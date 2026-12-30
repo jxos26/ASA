@@ -8,7 +8,11 @@ export type CourtMatch = { m: Match; cat: string; last: number };
 
 /** Every match of a tournament with its category name, and the court numbers to show (1..court_count, plus any others in use). */
 export function courtsOf(categories: CategoryView[], courtCount: number) {
-  const all: CourtMatch[] = categories.flatMap((v) => v.matches.map((m) => ({ m, cat: v.category.name, last: v.lastRound })));
+  return courtsFrom(categories.flatMap((v) => v.matches.map((m) => ({ m, cat: v.category.name, last: v.lastRound }))), courtCount);
+}
+
+/** The same from a plain list of matches (the TV boards update this list live in the browser: live-board.tsx). */
+export function courtsFrom(all: CourtMatch[], courtCount: number) {
   const named = new Set(all.map((x) => x.m.court?.trim()).filter(Boolean) as string[]);
   const courts = Array.from({ length: courtCount }, (_, i) => String(i + 1));
   for (const c of [...named].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) if (!courts.includes(c)) courts.push(c);
@@ -46,8 +50,8 @@ function SideNames({ label, side, m, big }: { label: string; side: 1 | 2; m: Mat
 }
 
 /** One court: the match being played with its live score, serve and red timer, and what is next on this court. */
-export function CourtBox({ court, live, next, labels, big = false }: {
-  court: string; live?: CourtMatch; next: CourtMatch[]; labels: Record<string, string>; big?: boolean;
+export function CourtBox({ court, live, next, labels, clubs = {}, big = false }: {
+  court: string; live?: CourtMatch; next: CourtMatch[]; labels: Record<string, string>; clubs?: Record<string, string>; big?: boolean;
 }) {
   const name = (id: string | null) => (id ? labels[id] ?? "Withdrawn" : "To be decided");
   const m = live?.m, cur = m?.games.at(-1) ?? [0, 0];
@@ -59,11 +63,16 @@ export function CourtBox({ court, live, next, labels, big = false }: {
         {m && <MatchTimer since={m.started_at} className={big ? "text-2xl sm:text-4xl" : "text-xl"} />}
       </header>
       {m && live ? (
-        <div className="flex flex-1 flex-col justify-center gap-1 py-2">
-          <p className={`truncate text-white/60 ${big ? "text-base sm:text-2xl" : "text-sm"}`}>{live.cat}, {roundName(m, live.last)}</p>
+        <div className="flex flex-1 flex-col justify-center py-2">
+          <p className={`truncate text-white/60 ${big ? "mb-2 text-base sm:mb-4 sm:text-2xl" : "mb-1 text-sm"}`}>{live.cat}, {roundName(m, live.last)}</p>
           {([1, 2] as const).map((side) => (
-            <div key={side} className={`flex items-center justify-between gap-3 font-semibold ${big ? "text-[clamp(1.4rem,4.5vw,4.5rem)] leading-tight" : "text-lg leading-snug sm:text-xl"}`}>
-              <SideNames label={name(side === 1 ? m.entry1_id : m.entry2_id)} side={side} m={m} big={big} />
+            <div key={side} className={`flex items-center justify-between gap-3 font-semibold ${side === 2 ? "border-t border-white/25" : ""} ${big ? "py-[0.35em] text-[clamp(1.4rem,4.5vw,4.5rem)] leading-tight" : "py-2.5 text-lg leading-snug sm:text-xl"}`}>
+              <span className="flex min-w-0 flex-col">
+                <SideNames label={name(side === 1 ? m.entry1_id : m.entry2_id)} side={side} m={m} big={big} />
+                {clubs[(side === 1 ? m.entry1_id : m.entry2_id) ?? ""] && (
+                  <span className={`truncate font-normal text-white/60 ${big ? "mt-1 text-[0.45em]" : "text-sm"}`}>{clubs[(side === 1 ? m.entry1_id : m.entry2_id)!]}</span>
+                )}
+              </span>
               <span className="flex shrink-0 items-baseline gap-3 tabular-nums">
                 {m.games.slice(0, -1).map((g, i) => <span key={i} className={`text-white/45 ${big ? "text-[0.6em]" : "text-base"}`}>{g[side - 1]}</span>)}
                 <span className={`min-w-[2ch] text-right font-extrabold text-asa-yellow ${big ? "text-[1.6em]" : "text-3xl"}`}>{cur[side - 1]}</span>

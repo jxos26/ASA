@@ -89,6 +89,12 @@ export function manila(ts: string) {
   return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
 }
 
+/** A pair's clubs as one short line: "ASA / Smashers", "ASA" when both share one, "" when none was given. */
+export function clubLine(clubs: string | null | undefined) {
+  const parts = (clubs ?? "").split(" / ").map((x) => x.trim()).filter((x) => x && x.toLowerCase() !== "none");
+  return [...new Set(parts)].join(" / ");
+}
+
 // "U12 Boys' Singles" -> group "U12", event "Boys' Singles" (the age group or level, then the event)
 const EVENT = /\s+((?:Boys'?|Girls'?|Men's|Women's|Mixed|Open)\s+(?:Singles|Doubles))$/i;
 export function splitCategory(name: string) {

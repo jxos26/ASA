@@ -174,9 +174,26 @@ export async function checkIn(_p: ActionState, f: FormData): Promise<ActionState
   return done(await call("check_in", { p_entry: text(f, "entry"), p_arrived: text(f, "arrived") === "1" }), "Updated.");
 }
 
+/** A registration typed in by staff (walk-ins, Facebook sign-ups): the same details as the public form, plus what was paid. */
 export async function addEntry(_p: ActionState, f: FormData): Promise<ActionState> {
-  const player = (n: number) => (text(f, `p${n}_name`) ? { full_name: text(f, `p${n}_name`), birth_date: opt(text(f, `p${n}_birth`)), gender: opt(text(f, `p${n}_gender`)) } : null);
-  return done(await call("add_entry", { p_category: text(f, "category"), p_player1: player(1), p_player2: player(2) }), "Registration added.");
+  if (f.has("asks_consent") && (f.get("consent") !== "on" || f.get("media") !== "on")) return { error: "Tick both consent boxes: the player or guardian must agree first." };
+  const player = (n: number) => (text(f, `p${n}_name`) ? {
+    full_name: text(f, `p${n}_name`), birth_date: opt(text(f, `p${n}_birth`)), gender: opt(text(f, `p${n}_gender`)),
+    club: text(f, `p${n}_club`), address: text(f, `p${n}_address`), phone: text(f, `p${n}_phone`), email: text(f, `p${n}_email`),
+  } : null);
+  const how = text(f, "pay_how"), amount = int(f, "amount") ?? 0;
+  const note = [how === "cash" ? "Paid in cash" : how === "online" ? "Paid by QR or bank" : "", text(f, "note")].filter(Boolean).join(". ");
+  const r = await call<{ entry_id: string; entry_status: string }[]>("add_entry", {
+    p_category: text(f, "category"), p_player1: player(1), p_player2: player(2), p_entry: note ? { payment_note: note } : null,
+  });
+  if (r.error) return { error: r.error };
+  const entry = r.data?.[0];
+  if (entry && (how || amount)) {
+    const p = await call("record_payment", { p_entry: entry.entry_id, p_status: how ? "paid" : "unpaid", p_amount: amount });
+    if (p.error) { changed(); return { error: `The registration was added, but the payment was not saved: ${p.error}` }; }
+  }
+  changed();
+  return { ok: entry?.entry_status === "waitlisted" ? "Added to the waiting list (the category is full)." : "Registration added." };
 }
 
 // ---------------------------------------------------------------- draws

@@ -19,7 +19,10 @@ function useCurrent({ tournaments, remembered }: Props) {
   const m = path.match(ID);
   const id = m?.[1] ?? (tournaments.some((t) => t.id === remembered) ? remembered : (tournaments.find((t) => !t.practice) ?? tournaments[0])?.id) ?? null;
   useEffect(() => {
-    if (m?.[1]) document.cookie = `asa_t=${m[1]}; path=/staff; max-age=31536000; samesite=lax`;
+    if (!m?.[1]) return;
+    // whole site, so My matches (/umpire) keeps the chosen tournament; the old /staff-only cookie would win there, so drop it
+    document.cookie = "asa_t=; path=/staff; max-age=0";
+    document.cookie = `asa_t=${m[1]}; path=/; max-age=31536000; samesite=lax`;
   }, [m?.[1]]);   // eslint-disable-line react-hooks/exhaustive-deps
   return { path, id, rest: m?.[2] ?? "", t: tournaments.find((x) => x.id === id) };
 }

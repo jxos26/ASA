@@ -15,3 +15,12 @@ export async function myMatches(back: string): Promise<UmpireMatch[]> {
   if (error) throw new Error(`Could not load your matches: ${error.message}`);
   return (data ?? []) as UmpireMatch[];
 }
+
+export type FinishedMatch = Pick<UmpireMatch, "match_id" | "tournament" | "category" | "kind" | "group_no" | "round" | "match_no" | "court" | "scheduled_at" | "games" | "side1" | "side2">
+  & { finished_at: string | null; outcome: string; winner_slot: 1 | 2 };
+
+/** The signed-in umpire's matches that ended in the last 3 days (empty until 20261231110000_my_finished.sql has run). */
+export async function myFinished(): Promise<FinishedMatch[]> {
+  const { data } = await (await createClient()).schema("asa").rpc("my_finished_matches");
+  return (data ?? []) as FinishedMatch[];
+}
